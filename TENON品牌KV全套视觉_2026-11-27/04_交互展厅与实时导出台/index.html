@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-surface="weave" data-grid="standard">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TENON（榫）— 品牌 KV 全套视觉展厅与实时导出台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       TENON（榫）Brand KV Studio — Locked Benchmark: Figma Weave
+       Zero multi-site style stitching · 4px grid · Zero blur glows
+       ========================================================================== */
+    :root,
+    [data-surface="weave"] {
+      --font-mono-stack: 'JetBrains Mono', 'Cascadia Code', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', monospace;
+      --bg-canvas: #ECEFF2;
+      --bg-stage: linear-gradient(180deg, #F6F7F5 0%, #EFF3EF 72%, #DFE9E2 100%);
+      --bg-surface-1: #FFFFFF;
+      --bg-surface-2: #F2F4F6;
+      --bg-surface-3: #E4E8ED;
+      --ink-primary: #111315;
+      --ink-secondary: #4E5562;
+      --ink-muted: #7E8694;
+      --line-subtle: rgba(17, 19, 21, 0.08);
+      --line-strong: rgba(17, 19, 21, 0.16);
+      --grid-minor: rgba(17, 19, 21, 0.038);
+      --grid-major: rgba(17, 19, 21, 0.075);
+      --cta-bg: #EEFF82;
+      --cta-hover: #E4FA63;
+      --cta-ink: #111315;
+      --accent-solid: #111315;
+      --accent-solid-ink: #FFFFFF;
+      --status-pass: #1F7A4D;
+    }
+
+    [data-surface="paper"] {
+      --bg-canvas: #F3F2EE;
+      --bg-stage: linear-gradient(180deg, #F9F8F5 0%, #F2F0EA 100%);
+      --bg-surface-1: #FFFFFF;
+      --bg-surface-2: #EBE9E2;
+      --bg-surface-3: #E0DDD4;
+      --ink-primary: #141413;
+      --ink-secondary: #57554F;
+      --ink-muted: #85827A;
+      --line-subtle: rgba(20, 20, 19, 0.08);
+      --line-strong: rgba(20, 20, 19, 0.16);
+      --grid-minor: rgba(20, 20, 19, 0.035);
+      --grid-major: rgba(20, 20, 19, 0.07);
+      --cta-bg: #EEFF82;
+      --cta-hover: #E4FA63;
+      --cta-ink: #141413;
+      --accent-solid: #141413;
+      --accent-solid-ink: #FFFFFF;
+      --status-pass: #1F7A4D;
+    }
+
+    [data-surface="charcoal"] {
+      --bg-canvas: #1D1F21;
+      --bg-stage: linear-gradient(180deg, #232528 0%, #1F2124 100%);
+      --bg-surface-1: #282B2F;
+      --bg-surface-2: #222528;
+      --bg-surface-3: #32363B;
+      --ink-primary: #F3F4F6;
+      --ink-secondary: #9CA3AF;
+      --ink-muted: #6E7683;
+      --line-subtle: rgba(243, 244, 246, 0.08);
+      --line-strong: rgba(243, 244, 246, 0.16);
+      --grid-minor: rgba(243, 244, 246, 0.028);
+      --grid-major: rgba(243, 244, 246, 0.06);
+      --cta-bg: #EEFF82;
+      --cta-hover: #E4FA63;
+      --cta-ink: #111315;
+      --accent-solid: #F3F4F6;
+      --accent-solid-ink: #141618;
+      --status-pass: #34A86C;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 220ms cubic-bezier(0.16, 1, 0.3, 1), color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-grid="standard"] body {
+      background-image:
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    [data-grid="cad"] body {
+      background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+      background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    }
+
+    [data-grid="minimal"] body {
+      background-image: none;
+    }
+
+    /* Top Architectural Masthead */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--line-subtle);
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark-svg {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-word {
+      font-family: 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Outlined wordmark: BRAND_GUIDELINES §3 forbids re-setting "TENON" in a system/web font */
+    .brand-wordmark-svg {
+      height: 13px;
+      width: auto;
+      display: block;
+      fill: currentColor;
+    }
+
+    /* Chartreuse may only sit inside an obsidian container on light surfaces (BRAND_GUIDELINES §2) */
+    .key-chip {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #EEFF82;
+      box-shadow: 0 0 0 2px #141618;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .brand-word-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--line-strong);
+      display: inline-block;
+    }
+
+    .brand-meta {
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.06em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    /* Segmented Filter Strip */
+    .filter-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--line-subtle);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .filter-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono-stack);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .seg-btn:hover {
+      color: var(--ink-primary);
+      background: var(--bg-surface-3);
+    }
+
+    .seg-btn:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: -2px;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--accent-solid);
+      color: var(--accent-solid-ink);
+    }
+
+    /* Surgical Hero CTA (Single Chartreuse Strike) */
+    .btn-cta {
+      appearance: none;
+      border: 1px solid rgba(17, 19, 21, 0.22);
+      background: var(--cta-bg);
+      color: var(--cta-ink);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-cta:hover {
+      background: var(--cta-hover);
+    }
+
+    .btn-cta:active {
+      transform: translateY(1px);
+    }
+
+    .btn-cta:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 2px;
+    }
+
+    .btn-cta:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    /* Main Architectural Container */
+    .studio-main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 40px 24px 96px;
+    }
+
+    /* Intro Editorial Header (Clean Typography, Zero Box Clutter) */
+    .editorial-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 32px;
+      align-items: end;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--line-subtle);
+      margin-bottom: 40px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      color: var(--ink-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .eyebrow .status-dot {
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--status-pass);
+      display: inline-block;
+    }
+
+    .hero-title {
+      font-family: 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-size: clamp(32px, 4.4vw, 56px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    .editorial-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .editorial-lead {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink-secondary);
+      text-wrap: pretty;
+    }
+
+    .token-ledger {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .swatch-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-chip {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid var(--line-strong);
+      display: inline-block;
+    }
+
+    /* Section Groups */
+    .kv-section {
+      margin-bottom: 56px;
+    }
+
+    .section-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-family: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    .section-code {
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      color: var(--ink-muted);
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Grid Layouts for KV Exhibits */
+    .grid-landscape {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px 24px;
+    }
+
+    .grid-portrait {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 32px 24px;
+    }
+
+    /* Figma Weave Signature: External Micro-Caption ABOVE Pure Borderless/Hairline Card */
+    .kv-unit {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .kv-unit[hidden] {
+      display: none !important;
+    }
+
+    .kv-external-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      min-height: 20px;
+    }
+
+    .kv-caption-left {
+      font-family: var(--font-mono-stack);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .kv-caption-right {
+      font-family: var(--font-mono-stack);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .kv-frame {
+      position: relative;
+      background: var(--bg-surface-1);
+      border-radius: 8px;
+      border: 1px solid var(--line-subtle);
+      overflow: hidden;
+      transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .kv-unit:hover .kv-frame,
+    .kv-unit:focus-within .kv-frame {
+      border-color: var(--line-strong);
+    }
+
+    .kv-canvas-mount {
+      width: 100%;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .kv-canvas-mount svg,
+    .kv-canvas-mount img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Progressive Disclosure Action Toolbar (Hidden at rest on desktop, shown on hover/focus) */
+    .kv-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      opacity: 0;
+      transform: translateY(-2px);
+      transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      flex-wrap: wrap;
+    }
+
+    .kv-unit:hover .kv-toolbar,
+    .kv-unit:focus-within .kv-toolbar {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (hover: none), (max-width: 900px) {
+      .kv-toolbar {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .kv-desc {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: 0;
+    }
+
+    .kv-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-quiet {
+      appearance: none;
+      border: 1px solid var(--line-subtle);
+      background: var(--bg-surface-1);
+      color: var(--ink-primary);
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-quiet:hover {
+      background: var(--bg-surface-2);
+      border-color: var(--line-strong);
+    }
+
+    .btn-quiet:focus-visible {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: 1px;
+    }
+
+    /* Full-width Feature Exhibit (3x3 Brand Kit Board) */
+    .grid-wide {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+      gap: 32px 24px;
+      align-items: start;
+    }
+
+    /* Lightbox Inspector Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(17, 19, 21, 0.88);
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+    }
+
+    .lightbox[hidden] {
+      display: none !important;
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      color: #F3F4F6;
+      font-family: var(--font-mono-stack);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+
+    .lightbox-stage svg,
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 6px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Floating Tweaks Trigger & Panel (Completely hidden when closed) */
+    .tweaks-fab {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-surface-1);
+      color: var(--ink-primary);
+      font-family: var(--font-mono-stack);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .tweaks-fab:hover {
+      background: var(--bg-surface-2);
+    }
+
+    .tweaks-fab[hidden] {
+      display: none !important;
+    }
+
+    .tweaks-panel {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 65;
+      width: min(340px, calc(100vw - 32px));
+      background: var(--bg-surface-1);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 16px;
+      color: var(--ink-primary);
+    }
+
+    .tweaks-panel[hidden] {
+      display: none !important;
+    }
+
+    .tweaks-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line-subtle);
+    }
+
+    .tweaks-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .tweaks-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono-stack);
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .tweaks-close:hover {
+      color: var(--ink-primary);
+      background: var(--bg-surface-2);
+    }
+
+    .tweak-group {
+      margin-bottom: 12px;
+    }
+
+    .tweak-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .tweak-label {
+      display: block;
+      font-family: var(--font-mono-stack);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .tweak-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .tweak-chip {
+      appearance: none;
+      border: 1px solid var(--line-subtle);
+      background: var(--bg-surface-2);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono-stack);
+      font-size: 11px;
+      padding: 6px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .tweak-chip[aria-checked="true"] {
+      background: var(--accent-solid);
+      color: var(--accent-solid-ink);
+      border-color: var(--accent-solid);
+    }
+
+    .tweak-input {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-surface-2);
+      color: var(--ink-primary);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-size: 12.5px;
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+
+    .tweak-input:focus {
+      outline: 2px solid var(--ink-primary);
+      outline-offset: -1px;
+    }
+
+    .toast-status {
+      position: fixed;
+      left: 20px;
+      bottom: 20px;
+      z-index: 70;
+      background: #141618;
+      color: #F3F4F6;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono-stack);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast-status[hidden] {
+      display: none !important;
+    }
+
+    @media (hover: none), (max-width: 640px) {
+      .kbd-hint {
+        display: none;
+      }
+    }
+
+    /* Responsive Mobile Adaptation (375px zero overflow) */
+    @media (max-width: 960px) {
+      .editorial-header,
+      .grid-landscape,
+      .grid-wide {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .grid-portrait {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 12px 16px;
+      }
+
+      .studio-main {
+        padding: 24px 16px 104px;
+      }
+
+      .grid-portrait {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .tweaks-fab {
+        right: 12px;
+        bottom: 12px;
+        padding: 6px 10px;
+      }
+
+      .tweaks-panel {
+        right: 16px;
+        bottom: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-cluster">
+        <svg class="brand-mark-svg" viewBox="0 0 256 256" aria-hidden="true">
+          <rect width="256" height="256" rx="56" fill="#141618" />
+          <g transform="translate(38.4 38.4) scale(0.7)">
+            <path fill="#F3F4F6" d="M 46 22 H 210 A 24 24 0 0 1 234 46 V 74 H 154 V 154 H 102 V 74 H 22 V 46 A 24 24 0 0 1 46 22 Z" />
+            <path fill="#F3F4F6" d="M 22 102 H 74 V 182 H 234 V 210 A 24 24 0 0 1 210 234 H 46 A 24 24 0 0 1 22 210 Z" />
+            <rect fill="#EEFF82" x="182" y="102" width="52" height="52" rx="4" />
+          </g>
+        </svg>
+        <div class="brand-title-wrap">
+          <span class="brand-word">
+            <svg class="brand-wordmark-svg" viewBox="288 68 564 120" role="img" aria-label="TENON">
+              <path d="M 292.0 74.0 H 374.0 V 90.0 H 342.0 V 182.0 H 324.0 V 90.0 H 292.0 Z" />
+              <path d="M 398.0 74.0 H 474.0 V 90.0 H 416.0 V 120.0 H 466.0 V 136.0 H 416.0 V 166.0 H 474.0 V 182.0 H 398.0 Z" />
+              <path d="M 504.0 74.0 H 522.0 L 574.0 150.0 V 74.0 H 592.0 V 182.0 H 574.0 L 522.0 106.0 V 182.0 H 504.0 Z" />
+              <path fill-rule="evenodd" d="M 676.0 72.0 A 54 56 0 1 1 676.0 184.0 A 54 56 0 1 1 676.0 72.0 Z M 676.0 88.0 A 36 40 0 1 0 676.0 168.0 A 36 40 0 1 0 676.0 88.0 Z" />
+              <path d="M 760.0 74.0 H 778.0 L 830.0 150.0 V 74.0 H 848.0 V 182.0 H 830.0 L 778.0 106.0 V 182.0 H 760.0 Z" />
+            </svg>
+            <span class="brand-word-sep"></span><span>榫</span>
+          </span>
+          <span class="brand-meta">BRAND KV SYSTEM // 08 EXHIBITS</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <nav class="filter-strip" aria-label="物料分类筛选">
+          <button type="button" class="seg-btn" data-filter="all" aria-pressed="true">全部 (08)</button>
+          <button type="button" class="seg-btn" data-filter="landscape" aria-pressed="false">16:9 横版主视觉</button>
+          <button type="button" class="seg-btn" data-filter="portrait" aria-pressed="false">3:4 竖版海报</button>
+          <button type="button" class="seg-btn" data-filter="macro" aria-pressed="false">工业微距概念</button>
+          <button type="button" class="seg-btn" data-filter="system" aria-pressed="false">全景展板与开源</button>
+        </nav>
+        <button type="button" class="btn-cta" id="exportHeroBtn">导出主视觉 4K PNG</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <section class="editorial-header">
+      <div>
+        <p class="eyebrow"><span class="status-dot"></span><span>TECTONIC JOINERY · ARCHITECTURAL IDENTITY SYSTEM V1.0.13</span></p>
+        <h1 class="hero-title">Many models. One exact joint.</h1>
+      </div>
+      <div class="editorial-meta">
+        <p class="editorial-lead">
+          基于 2:1 瑞士建筑网格（52u 承重梁 / 26u 卯槽公差）构建的 TENON（榫）全套品牌主视觉系统。支持双语/纯英/中文主标实时重绘与无损矢量 SVG / 4K PNG 导出。
+        </p>
+        <div class="token-ledger">
+          <span class="swatch-inline"><span class="swatch-chip" style="background:#ECEFF2"></span>#ECEFF2 Weave</span>
+          <span class="swatch-inline"><span class="swatch-chip" style="background:#1D1F21"></span>#1D1F21 Charcoal</span>
+          <span class="swatch-inline"><span class="swatch-chip" style="background:#111315"></span>#111315 Obsidian</span>
+          <span class="swatch-inline"><span class="swatch-chip" style="background:#EEFF82"></span>#EEFF82 Keystone</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: 16:9 Landscape Master KVs -->
+    <section class="kv-section" data-section-group="landscape">
+      <div class="section-bar">
+        <h2 class="section-title">核心横版主视觉海报组（官网首屏 / 发布会大屏）</h2>
+        <span class="section-code">ASPECT 16:9 · 3840 × 2160 PX (4K UHD)</span>
+      </div>
+      <div class="grid-landscape" id="mountLandscape"></div>
+    </section>
+
+    <!-- SECTION 02: 3:4 Portrait Exhibition Posters -->
+    <section class="kv-section" data-section-group="portrait">
+      <div class="section-bar">
+        <h2 class="section-title">核心竖版品牌海报与材质微距组（展览立牌 / 社媒首图）</h2>
+        <span class="section-code">ASPECT 3:4 · 2400 × 3200 PX</span>
+      </div>
+      <div class="grid-portrait" id="mountPortrait"></div>
+    </section>
+
+    <!-- SECTION 03: 3x3 Brand Kit Overview & GitHub Social Preview -->
+    <section class="kv-section" data-section-group="system">
+      <div class="section-bar">
+        <h2 class="section-title">3×3 全景品牌世界总览板 &amp; 开源阵地卡片</h2>
+        <span class="section-code">BRAND KIT 3600 × 2700 · GITHUB 2560 × 1280</span>
+      </div>
+      <div class="grid-wide" id="mountSystem"></div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightboxModal" role="dialog" aria-modal="true" aria-label="海报大图检视" hidden>
+    <div class="lightbox-bar">
+      <span id="lightboxLabel">KV-01</span>
+      <div class="kv-actions">
+        <button type="button" class="btn-quiet" id="lightboxCloseBtn">关闭 (ESC)</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage"></div>
+  </div>
+
+  <!-- Floating Tweaks Button (Hidden when panel open) -->
+  <button type="button" class="tweaks-fab" id="tweaksOpenBtn" title="打开实时调参台 (快捷键 T)">
+    <span class="key-chip" aria-hidden="true"></span>
+    <span>Tweaks<span class="kbd-hint"> · T</span></span>
+  </button>
+
+  <!-- Tweaks Panel (Completely hidden when closed) -->
+  <aside class="tweaks-panel" id="tweaksPanel" aria-label="Tweaks 实时调参控制台" hidden>
+    <div class="tweaks-head">
+      <h3 class="tweaks-title">Tweaks</h3>
+      <button type="button" class="tweaks-close" id="tweaksCloseBtn" aria-label="收起 Tweaks">ESC ✕</button>
+    </div>
+
+    <div class="tweak-group">
+      <span class="tweak-label">展厅画布材质 (Surface)</span>
+      <div class="tweak-row" role="radiogroup" aria-label="展厅画布材质">
+        <button type="button" class="tweak-chip" data-surface-opt="weave" aria-checked="true">Weave 白昼</button>
+        <button type="button" class="tweak-chip" data-surface-opt="paper" aria-checked="false">Paper 石膏</button>
+        <button type="button" class="tweak-chip" data-surface-opt="charcoal" aria-checked="false">Charcoal 暗房</button>
+      </div>
+    </div>
+
+    <div class="tweak-group">
+      <span class="tweak-label">海报主文案排法 (Copy Mode)</span>
+      <div class="tweak-row" role="radiogroup" aria-label="主文案排法">
+        <button type="button" class="tweak-chip" data-copy-opt="bilingual" aria-checked="true">中英混排</button>
+        <button type="button" class="tweak-chip" data-copy-opt="en" aria-checked="false">纯英开源</button>
+        <button type="button" class="tweak-chip" data-copy-opt="zh" aria-checked="false">中文主标</button>
+      </div>
+    </div>
+
+    <div class="tweak-group">
+      <span class="tweak-label">工程制图底纹 (Blueprint Grid)</span>
+      <div class="tweak-row" role="radiogroup" aria-label="制图底纹">
+        <button type="button" class="tweak-chip" data-grid-opt="standard" aria-checked="true">24px 标准</button>
+        <button type="button" class="tweak-chip" data-grid-opt="cad" aria-checked="false">120px 标尺</button>
+        <button type="button" class="tweak-chip" data-grid-opt="minimal" aria-checked="false">纯净无格</button>
+      </div>
+    </div>
+
+    <div class="tweak-group">
+      <label class="tweak-label" for="customLine1">实时主标题首行 (Line 1)</label>
+      <input id="customLine1" class="tweak-input" type="text" value="Many models." maxlength="32" />
+    </div>
+
+    <div class="tweak-group">
+      <label class="tweak-label" for="customLine2">实时主标题次行 (Line 2)</label>
+      <input id="customLine2" class="tweak-input" type="text" value="One exact joint." maxlength="32" />
+    </div>
+
+    <div class="tweak-group">
+      <label class="tweak-label" for="customSub">实时副标题宣言 (Subtitle)</label>
+      <input id="customSub" class="tweak-input" type="text" value="" placeholder="留空 = 使用每张海报的默认副标" maxlength="72" />
+    </div>
+  </aside>
+
+  <div class="toast-status" id="toastStatus" role="status" aria-live="polite" hidden></div>
+
+  <!--
+    KV-CORE is the single source of truth for every vector poster (KV-01/02/03/04/08).
+    tools/build-kv.mjs extracts the block between the KV-CORE markers and renders the
+    shipped .svg/.png files from it, so the studio preview and the delivered files cannot drift.
+  -->
+  <script id="kv-core">
+    /* KV-CORE:BEGIN */
+    var KV = (() => {
+      'use strict';
+
+      const SYMBOL_TOP = 'M 46 24 H 210 A 22 22 0 0 1 232 46 V 76 H 154 V 154 H 102 V 76 H 24 V 46 A 22 22 0 0 1 46 24 Z';
+      const SYMBOL_BOT = 'M 24 102 H 76 V 180 H 232 V 210 A 22 22 0 0 1 210 232 H 46 A 22 22 0 0 1 24 210 Z';
+      const WORDMARK = [
+        'M 292.0 74.0 H 374.0 V 90.0 H 342.0 V 182.0 H 324.0 V 90.0 H 292.0 Z',
+        'M 398.0 74.0 H 474.0 V 90.0 H 416.0 V 120.0 H 466.0 V 136.0 H 416.0 V 166.0 H 474.0 V 182.0 H 398.0 Z',
+        'M 504.0 74.0 H 522.0 L 574.0 150.0 V 74.0 H 592.0 V 182.0 H 574.0 L 522.0 106.0 V 182.0 H 504.0 Z',
+        'M 676.0 72.0 A 54 56 0 1 1 676.0 184.0 A 54 56 0 1 1 676.0 72.0 Z M 676.0 88.0 A 36 40 0 1 0 676.0 168.0 A 36 40 0 1 0 676.0 88.0 Z',
+        'M 760.0 74.0 H 778.0 L 830.0 150.0 V 74.0 H 848.0 V 182.0 H 830.0 L 778.0 106.0 V 182.0 H 760.0 Z',
+      ];
+
+      // Tokens from KV_DESIGN_SYSTEM.md §2 (no off-palette fills).
+      const C = {
+        weave: '#ECEFF2', white: '#FFFFFF', ink: '#111315', obsidian: '#141618',
+        sec: '#4E5562', muted: '#7E8694', muted2: '#68707D',
+        charcoal: '#1D1F21', charCard: '#232528', charRaised: '#2A2D31',
+        bone: '#F3F4F6', boneSec: '#9CA3AF',
+        key: '#EEFF82', pass: '#1F7A4D', passDark: '#34A86C', cableDone: '#6D9378',
+      };
+
+      const SVG_STYLE = `<style>
+        .f-d{font-family:'Space Grotesk','Plus Jakarta Sans','Noto Sans SC',sans-serif;font-weight:700;letter-spacing:-0.03em;}
+        .f-s{font-family:'Noto Sans SC','Plus Jakarta Sans','PingFang SC','Microsoft YaHei UI',sans-serif;}
+        .f-m{font-family:'JetBrains Mono','Cascadia Code','Noto Sans SC','PingFang SC','Microsoft YaHei UI',monospace;font-variant-numeric:tabular-nums;}
+      </style>`;
+
+      // Bilingual keeps each poster's own subtitle (sub: null); the other modes override it.
+      const COPY_PRESETS = {
+        bilingual: { line1: 'Many models.', line2: 'One exact joint.', sub: null, scale: 1 },
+        en: { line1: 'Many models.', line2: 'One exact joint.', sub: 'Local-first multi-agent & infinite node DAG architectural workbench.', scale: 1 },
+        zh: { line1: '多模型各司其职', line2: '一处严密咬合。', sub: 'Many models. One exact joint. // 本地优先的多 Agent 建筑工作台', scale: 0.86 },
+      };
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Rough advance-width estimate (in em) so custom copy never runs past its column.
+      function textEm(str) {
+        let em = 0;
+        for (const ch of String(str)) {
+          if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) em += 1;
+          else if (ch === ' ') em += 0.26;
+          else if (/[.,:;'!|·]/.test(ch)) em += 0.28;
+          else if (/[A-Z]/.test(ch)) em += 0.64;
+          else if (/[0-9]/.test(ch)) em += 0.56;
+          else em += 0.5;
+        }
+        return em;
+      }
+
+      function fitSize(lines, base, maxW, min = 12) {
+        const widest = Math.max(...lines.map(textEm), 0.01);
+        return Math.max(min, Math.min(base, Math.floor(maxW / widest)));
+      }
+
+      // Colours only the last word of a headline (e.g. "joint."); CJK lines without spaces are coloured whole.
+      function accentLast(text, color) {
+        const t = String(text);
+        const i = t.lastIndexOf(' ');
+        if (i < 0) return `<tspan fill="${color}">${esc(t)}</tspan>`;
+        return `${esc(t.slice(0, i + 1))}<tspan fill="${color}">${esc(t.slice(i + 1))}</tspan>`;
+      }
+
+      function lockup(x, y, s, beam, key, word, hanziFill, sepStroke) {
+        const sepX = +(x + 900 * s).toFixed(1);
+        return `<g transform="translate(${x} ${y}) scale(${s})">
+          <path fill="${beam}" d="${SYMBOL_TOP}"/>
+          <path fill="${beam}" d="${SYMBOL_BOT}"/>
+          <rect fill="${key}" x="180" y="102" width="52" height="52" rx="6"/>
+          ${WORDMARK.map((d, i) => `<path fill="${word}" ${i === 3 ? 'fill-rule="evenodd" ' : ''}d="${d}"/>`).join('')}
+        </g>
+        <line x1="${sepX}" y1="${+(y + 78 * s).toFixed(1)}" x2="${sepX}" y2="${+(y + 184 * s).toFixed(1)}" stroke="${sepStroke}" stroke-width="1.2"/>
+        <text x="${+(sepX + 48 * s).toFixed(1)}" y="${+(y + 164 * s).toFixed(1)}" class="f-s" font-size="${+(80 * s).toFixed(1)}" font-weight="600" fill="${hanziFill}">榫</text>`;
+      }
+
+      function crosshair(x, y, h, stroke) {
+        return `<g stroke="${stroke}" stroke-width="1"><line x1="${x - h}" y1="${y}" x2="${x + h}" y2="${y}"/><line x1="${x}" y1="${y - h}" x2="${x}" y2="${y + h}"/></g>`;
+      }
+
+      // Fibonacci-sphere ThinkingOrb. `exclude` = [[x0,y0,x1,y1], ...] keeps dots out of the
+      // mark's silhouette and 26u mortise channels so the 2:1 gaps always read clean.
+      function fibOrb(cx, cy, r, count, color, accent = null, yaw = 0.72, exclude = []) {
+        const golden = Math.PI * (3 - Math.sqrt(5));
+        const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+        const cp = Math.cos(0.32), sp = Math.sin(0.32);
+        const pts = [];
+        for (let i = 0; i < count; i++) {
+          const ny = 1 - (i / (count - 1)) * 2;
+          const rr = Math.sqrt(Math.max(0, 1 - ny * ny));
+          const th = golden * i;
+          const nx = Math.cos(th) * rr, nz = Math.sin(th) * rr;
+          const x1 = nx * cyaw + nz * syaw;
+          const z1 = -nx * syaw + nz * cyaw;
+          const y2 = ny * cp - z1 * sp;
+          const z2 = ny * sp + z1 * cp;
+          const px = cx + x1 * r, py = cy + y2 * r;
+          if (exclude.some(([a, b, c, d]) => px >= a && px <= c && py >= b && py <= d)) continue;
+          pts.push({ px, py, z: z2, i });
+        }
+        pts.sort((a, b) => a.z - b.z);
+        return `<g class="thinking-orb">${pts.map((p) => {
+          const d = (p.z + 1) / 2;
+          const hit = accent && d > 0.86 && p.i % 17 === 0;
+          return `<circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${(1.1 + d * 1.9).toFixed(2)}" fill="${hit ? accent : color}" fill-opacity="${hit ? '1' : (0.14 + d * 0.78).toFixed(2)}"/>`;
+        }).join('')}</g>`;
+      }
+
+      // Hatches exactly the 26u mortise channels: the rounded 208u silhouette minus the solid beams.
+      const CHANNEL_HATCH = (id) => `<rect x="24" y="24" width="208" height="208" rx="22" fill="url(#${id})"/>`;
+
+      function corners(x0, y0, x1, y1, stroke) {
+        return [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => crosshair(x, y, 7, stroke)).join('');
+      }
+
+      // ------------------------------------------------------------------ KV-01
+      function renderKV01(copy) {
+        const fs = fitSize([copy.line1, copy.line2], 88 * copy.scale, 676);
+        const sub = copy.sub ?? '多模型各司其职，如榫卯严密咬合的本地协同工坊';
+        const subFs = fitSize([sub], 24, 676);
+        const node = (x, y, label, title, meta, dot, port, dark = false) => `<g transform="translate(${x}, ${y})">
+            <text x="2" y="-10" class="f-m" font-size="10.5" font-weight="600" fill="${C.sec}" letter-spacing="0.08em">${label}</text>
+            ${dark
+              ? `<rect width="244" height="78" rx="8" fill="${C.obsidian}"/><rect x="16" y="19" width="10" height="10" rx="2" fill="${C.key}"/>
+                 <text x="34" y="28" class="f-s" font-size="13.5" font-weight="600" fill="${C.bone}">${title}</text>
+                 <text x="16" y="54" class="f-m" font-size="11" fill="${C.boneSec}">${meta}</text>`
+              : `<rect width="244" height="78" rx="8" fill="${C.white}" stroke="rgba(17,19,21,0.12)"/><circle cx="18" cy="24" r="4" fill="${dot}"/>
+                 <text x="30" y="28" class="f-s" font-size="13.5" font-weight="600" fill="${C.ink}">${title}</text>
+                 <text x="18" y="54" class="f-m" font-size="11" fill="${C.muted}">${meta}</text>`}
+            ${port}
+          </g>`;
+        const rows = [
+          ['CH.01', 'GEMINI READ-ONLY', '需求拆解与接口契约规划', `<circle cx="650" cy="20" r="3.5" fill="${C.pass}"/>`],
+          ['GATE', 'HUMAN KEYSTONE', '人工拍板闸门 · 在线修订或放行', `<rect x="646" y="16" width="8" height="8" rx="2" fill="${C.ink}"/>`],
+          ['CH.02', 'CODEX SANDBOX', 'workspace-write 隔离施工与续跑', `<circle cx="650" cy="20" r="3.5" fill="${C.pass}"/>`],
+          ['AUDIT', 'PRE-CI XHIGH GATE', '高危路径自动升档审查 · 人话汇报', `<circle cx="650" cy="20" r="3.5" fill="${C.pass}"/>`],
+        ];
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+          <defs>
+            ${SVG_STYLE}
+            <linearGradient id="k1-stage" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F6F7F5"/><stop offset="72%" stop-color="#EFF3EF"/><stop offset="100%" stop-color="#DFE9E2"/>
+            </linearGradient>
+            <pattern id="k1-gmin" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(17,19,21,0.04)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k1-gmaj" width="120" height="120" patternUnits="userSpaceOnUse">
+              <rect width="120" height="120" fill="url(#k1-gmin)"/>
+              <path d="M 120 0 L 0 0 0 120" fill="none" stroke="rgba(17,19,21,0.08)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k1-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(17,19,21,0.14)" stroke-width="1.2"/>
+            </pattern>
+            <clipPath id="k1-clip"><rect x="844" y="84" width="988" height="912" rx="8"/></clipPath>
+          </defs>
+          <rect width="1920" height="1080" fill="${C.weave}"/>
+          <rect x="64" y="64" width="1792" height="952" fill="none" stroke="rgba(17,19,21,0.10)"/>
+          <line x1="820" y1="64" x2="820" y2="1016" stroke="rgba(17,19,21,0.10)"/>
+          ${corners(64, 64, 1856, 1016, 'rgba(17,19,21,0.28)')}
+          ${crosshair(820, 64, 6, 'rgba(17,19,21,0.22)')}${crosshair(820, 1016, 6, 'rgba(17,19,21,0.22)')}
+          <text x="88" y="50" class="f-m" font-size="11" fill="${C.muted}" letter-spacing="0.08em">TENON WORKBENCH // ARCHITECTURAL MULTI-AGENT STUDIO</text>
+          <text x="820" y="50" class="f-m" font-size="11" fill="${C.muted}" text-anchor="middle" letter-spacing="0.08em">AXIS 820.0</text>
+          <text x="1832" y="50" class="f-m" font-size="11" fill="${C.muted}" text-anchor="end" letter-spacing="0.08em">KV-01 · DAYLIGHT BLUEPRINT · 2:1</text>
+
+          <g transform="translate(104, 118)">
+            <rect width="8" height="8" rx="2" fill="${C.ink}"/>
+            <text x="18" y="8.5" class="f-m" font-size="12" font-weight="500" fill="${C.sec}" letter-spacing="0.09em">01 / MASTER KEY VISUAL · RELEASE V1.0.13</text>
+          </g>
+          ${lockup(99, 164, 0.25, C.ink, C.ink, C.ink, C.sec, 'rgba(17,19,21,0.22)')}
+          <text x="104" y="392" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line1)}</text>
+          <text x="104" y="484" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line2)}</text>
+          <line x1="104" y1="532" x2="764" y2="532" stroke="rgba(17,19,21,0.14)"/>
+          <text x="104" y="582" class="f-s" font-size="${subFs}" font-weight="600" fill="${C.ink}" letter-spacing="-0.01em">${esc(sub)}</text>
+          <text x="104" y="624" class="f-s" font-size="15.5" fill="${C.sec}">原生协同 Gemini · Codex · Claude Code · Ollama 与流式 REST API，</text>
+          <text x="104" y="650" class="f-s" font-size="15.5" fill="${C.sec}">以人工拍板闸门与 Pre-CI 分级门禁消除无沙箱失控交付。</text>
+          <g transform="translate(104, 704)" class="f-m" font-size="12">
+            <line x1="0" y1="0" x2="660" y2="0" stroke="rgba(17,19,21,0.09)"/>
+            ${rows.map(([a, b, c, mark], i) => `<g transform="translate(0, ${i * 38})">
+              <text x="0" y="24" fill="${C.muted}">${a}</text>
+              <text x="72" y="24" fill="${C.ink}" font-weight="600">${b}</text>
+              <text x="268" y="24" fill="${C.sec}">${c}</text>
+              ${mark}
+              <line x1="0" y1="38" x2="660" y2="38" stroke="rgba(17,19,21,0.09)"/>
+            </g>`).join('')}
+          </g>
+          <g transform="translate(104, 904)">
+            <rect width="448" height="48" rx="8" fill="${C.obsidian}"/>
+            <rect x="18" y="16" width="16" height="16" rx="3" fill="${C.key}"/>
+            <text x="48" y="29" class="f-m" font-size="12.5" font-weight="500" fill="${C.bone}" letter-spacing="0.06em">LOCAL-FIRST  ·  ZERO NPM DEPS  ·  INFINITE DAG</text>
+          </g>
+          <text x="104" y="988" class="f-m" font-size="11" fill="${C.muted}" letter-spacing="0.06em">GITHUB.COM/JIUYANG5354/TENON-WORKBENCH  //  MIT LICENSE</text>
+
+          <g clip-path="url(#k1-clip)">
+            <rect x="844" y="84" width="988" height="912" fill="url(#k1-stage)"/>
+            <rect x="844" y="84" width="988" height="912" fill="url(#k1-gmaj)"/>
+            <circle cx="1338" cy="524" r="312" fill="none" stroke="rgba(17,19,21,0.075)" stroke-dasharray="4 6"/>
+            <circle cx="1338" cy="524" r="236" fill="none" stroke="rgba(17,19,21,0.09)"/>
+            <line x1="844" y1="524" x2="1832" y2="524" stroke="rgba(17,19,21,0.07)"/>
+            <line x1="1338" y1="84" x2="1338" y2="996" stroke="rgba(17,19,21,0.07)"/>
+            ${fibOrb(1338, 524, 214, 168, C.ink, null, 0.75, [[1170, 318, 1552, 694]])}
+            <path d="M 1132 232 C 1172 232, 1142 406, 1186 406" fill="none" stroke="${C.ink}" stroke-width="1.6"/>
+            <path d="M 1544 232 C 1474 232, 1456 410, 1452 486" fill="none" stroke="${C.ink}" stroke-width="1.6"/>
+            <path d="M 1132 820 C 1220 820, 1224 704, 1272 675" fill="none" stroke="${C.cableDone}" stroke-width="1.4"/>
+            <path d="M 1544 820 C 1468 820, 1456 708, 1412 675" fill="none" stroke="${C.ink}" stroke-width="1.6"/>
+            <g transform="translate(1151.1, 337.1) scale(1.46)">
+              ${CHANNEL_HATCH('k1-hatch')}
+              <path fill="${C.white}" stroke="${C.ink}" stroke-width="2" d="${SYMBOL_TOP}"/>
+              <path fill="${C.ink}" d="${SYMBOL_BOT}"/>
+              <rect x="180" y="102" width="52" height="52" rx="6" fill="${C.obsidian}"/>
+              <rect x="185" y="107" width="42" height="42" rx="3.5" fill="${C.key}"/>
+              <g stroke="rgba(17,19,21,0.45)" stroke-width="0.8">
+                <line x1="24" y1="10" x2="232" y2="10"/><line x1="24" y1="6" x2="24" y2="15"/><line x1="232" y1="6" x2="232" y2="15"/>
+                <line x1="246" y1="24" x2="246" y2="76"/><line x1="242" y1="24" x2="250" y2="24"/><line x1="242" y1="76" x2="250" y2="76"/>
+                <line x1="246" y1="76" x2="246" y2="102"/><line x1="242" y1="102" x2="250" y2="102"/>
+              </g>
+              <rect x="64" y="-3" width="128" height="11" rx="2" fill="#EFF3EF"/>
+              <text x="128" y="5.5" class="f-m" font-size="7.5" fill="${C.sec}" text-anchor="middle" letter-spacing="0.08em">208U SPAN · SWISS 2:1 GRID</text>
+              <rect x="252" y="45" width="18" height="10" rx="2" fill="#EFF3EF"/>
+              <text x="254" y="53" class="f-m" font-size="7.2" fill="${C.sec}">52U</text>
+              <rect x="252" y="84" width="18" height="10" rx="2" fill="#EFF3EF"/>
+              <text x="254" y="92" class="f-m" font-size="7.2" fill="${C.sec}">26U</text>
+            </g>
+            ${node(888, 192, 'CH.01 // GEMINI · READ-ONLY', '架构拆解与接口契约', 'agy stream-json · plan', C.pass,
+              `<circle cx="244" cy="40" r="5" fill="${C.white}" stroke="${C.ink}" stroke-width="1.6"/>`)}
+            ${node(1544, 192, 'GATE.02 // HUMAN KEYSTONE', '人工拍板闸门 · 已锁定', 'tolerance ±0.00 · approved', null,
+              `<circle cx="0" cy="40" r="5" fill="${C.key}" stroke="${C.obsidian}" stroke-width="1.6"/>`, true)}
+            ${node(888, 780, 'CH.02 // CODEX · SANDBOX', '受控沙箱与隔离工作树', 'workspace-write · worktree', C.ink,
+              `<circle cx="244" cy="40" r="5" fill="${C.white}" stroke="${C.cableDone}" stroke-width="1.6"/>`)}
+            ${node(1544, 780, 'AUDIT.04 // PRE-CI XHIGH', '零阻塞审查与人话汇报', '0 blocking · verified diff', C.pass,
+              `<circle cx="0" cy="40" r="5" fill="${C.white}" stroke="${C.ink}" stroke-width="1.6"/>`)}
+            <text x="872" y="114" class="f-m" font-size="11" fill="${C.muted2}" letter-spacing="0.08em">FIG. 01 — INFINITE DAG &amp; 2:1 MORTISE TOPOLOGY</text>
+            <text x="1804" y="114" class="f-m" font-size="11" fill="${C.muted2}" text-anchor="end" letter-spacing="0.08em">SCALE 1:1 · 24PX GRID</text>
+            <text x="872" y="972" class="f-m" font-size="11" fill="${C.muted2}" letter-spacing="0.08em">THINKING-ORBS ENGINE // FIBONACCI N=168</text>
+            <circle cx="1666" cy="968" r="3" fill="${C.pass}"/>
+            <text x="1804" y="972" class="f-m" font-size="11" fill="${C.pass}" text-anchor="end" letter-spacing="0.08em">ALL JOINTS LOCKED</text>
+          </g>
+          <rect x="844" y="84" width="988" height="912" rx="8" fill="none" stroke="rgba(17,19,21,0.14)"/>
+        </svg>`;
+      }
+
+      // ------------------------------------------------------------------ KV-02
+      function renderKV02(copy) {
+        const fs = fitSize([copy.line1, copy.line2], 94 * copy.scale, 820);
+        const sub = copy.sub ?? '多模型严密咬合 · 本地多 Agent 与无限节点画布工坊';
+        const subFs = fitSize([sub], 25, 820);
+        // Pipeline stages match README §全链路协同 (05 = Gemini 人话交付汇报).
+        const stages = [
+          ['01 / PLANNER', 'Gemini 只读架构拆解', 'agy --output-format stream-json', false],
+          ['02 / KEYSTONE GATE', '人工拍板与契约微调', 'interactive gate · zero drift', true],
+          ['03 / SANDBOX WORKER', 'Codex 受控工作树施工', 'workspace-write · git worktree', false],
+          ['04 / PRE-CI AUDIT', '高危路径自动升档审查', 'xhigh escalation · ≤2 rounds', false],
+          ['05 / PLAIN-SPEAK REPORT', 'Gemini 人话交付汇报', 'verified diff · 10s summary', false],
+        ];
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+          <defs>
+            ${SVG_STYLE}
+            <pattern id="k2-gmin" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(243,244,246,0.028)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k2-gmaj" width="120" height="120" patternUnits="userSpaceOnUse">
+              <rect width="120" height="120" fill="url(#k2-gmin)"/>
+              <path d="M 120 0 L 0 0 0 120" fill="none" stroke="rgba(243,244,246,0.06)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k2-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(238,255,130,0.22)" stroke-width="1.2"/>
+            </pattern>
+          </defs>
+          <rect width="1920" height="1080" fill="${C.charcoal}"/>
+          <rect x="64" y="64" width="1792" height="952" fill="${C.charCard}"/>
+          <rect x="64" y="64" width="1792" height="952" fill="url(#k2-gmaj)"/>
+          <rect x="64" y="64" width="1792" height="952" fill="none" stroke="rgba(243,244,246,0.12)"/>
+          ${corners(64, 64, 1856, 1016, 'rgba(243,244,246,0.35)')}
+          <text x="96" y="106" class="f-m" font-size="11.5" fill="${C.boneSec}" letter-spacing="0.1em">02 // ARCHITECTURAL DARKROOM EDITION — TENON WORKBENCH</text>
+          <text x="1824" y="106" class="f-m" font-size="11.5" fill="${C.boneSec}" text-anchor="end" letter-spacing="0.1em">KEYSTONE #EEFF82 · LOCKED</text>
+          <line x1="64" y1="128" x2="1856" y2="128" stroke="rgba(243,244,246,0.10)"/>
+
+          ${lockup(92, 168, 0.26, C.bone, C.key, C.bone, C.boneSec, 'rgba(243,244,246,0.24)')}
+          <text x="96" y="408" class="f-d" font-size="${fs}" fill="${C.bone}">${esc(copy.line1)}</text>
+          <text x="96" y="506" class="f-d" font-size="${fs}" fill="${C.bone}">${accentLast(copy.line2, C.key)}</text>
+          <line x1="96" y1="554" x2="820" y2="554" stroke="rgba(243,244,246,0.14)"/>
+          <text x="96" y="610" class="f-s" font-size="${subFs}" font-weight="600" fill="${C.bone}">${esc(sub)}</text>
+          <text x="96" y="654" class="f-s" font-size="16" fill="${C.boneSec}">零第三方 npm 依赖 · 纯原生 Node HTTP + SSE · 官方 CLI 严苛沙箱封装</text>
+          <g transform="translate(96, 712)">
+            <rect width="248" height="52" rx="6" fill="${C.key}"/>
+            <text x="24" y="31" class="f-s" font-size="15" font-weight="700" fill="${C.ink}">运行多模型集群</text>
+            <text x="214" y="31" class="f-m" font-size="14" font-weight="700" fill="${C.ink}">→</text>
+            <rect x="268" width="320" height="52" rx="6" fill="${C.charRaised}" stroke="rgba(243,244,246,0.14)"/>
+            <text x="292" y="31" class="f-m" font-size="12.5" fill="${C.bone}" letter-spacing="0.04em">$ node server.mjs  // :4177</text>
+          </g>
+
+          <line x1="940" y1="128" x2="940" y2="876" stroke="rgba(243,244,246,0.08)"/>
+          <circle cx="1368" cy="478" r="298" fill="none" stroke="rgba(243,244,246,0.09)" stroke-dasharray="5 7"/>
+          <circle cx="1368" cy="478" r="348" fill="none" stroke="rgba(243,244,246,0.045)"/>
+          ${fibOrb(1054, 258, 62, 96, C.bone, null, 0.4)}
+          <text x="1054" y="344" class="f-m" font-size="10.5" fill="${C.boneSec}" text-anchor="middle" letter-spacing="0.08em">REASONING-TWINS</text>
+          <text x="1368" y="182" class="f-m" font-size="11" fill="${C.boneSec}" text-anchor="middle" letter-spacing="0.1em">256 × 256 INTEGER CANVAS  ·  52U BEAM / 26U MORTISE</text>
+          <g transform="translate(1105.6, 215.6) scale(2.05)">
+            <g stroke="rgba(243,244,246,0.15)" stroke-width="0.5" stroke-dasharray="2 3">
+              ${[24, 76, 102, 154, 180, 232].map((v) => `<line x1="-24" y1="${v}" x2="280" y2="${v}"/><line x1="${v}" y1="-20" x2="${v}" y2="276"/>`).join('')}
+            </g>
+            <rect x="154" y="76" width="78" height="26" fill="url(#k2-hatch)"/>
+            <rect x="154" y="102" width="26" height="52" fill="url(#k2-hatch)"/>
+            <rect x="154" y="154" width="78" height="26" fill="url(#k2-hatch)"/>
+            <path fill="${C.bone}" d="${SYMBOL_TOP}"/>
+            <path fill="#D5D9E0" d="${SYMBOL_BOT}"/>
+            <circle cx="210" cy="46" r="22" fill="none" stroke="${C.ink}" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <line x1="210" y1="46" x2="226" y2="30" stroke="${C.ink}" stroke-width="0.9"/>
+            <text x="205" y="54" class="f-m" font-size="6.8" font-weight="600" fill="${C.ink}" text-anchor="middle">R22</text>
+            <rect fill="${C.key}" x="180" y="102" width="52" height="52" rx="6"/>
+            <line x1="200" y1="128" x2="212" y2="128" stroke="${C.ink}" stroke-width="1.2"/>
+            <line x1="206" y1="122" x2="206" y2="134" stroke="${C.ink}" stroke-width="1.2"/>
+          </g>
+          <line x1="1580" y1="478" x2="1674" y2="478" stroke="${C.key}" stroke-width="1.2"/>
+          <circle cx="1580" cy="478" r="3" fill="${C.key}"/>
+          <text x="1686" y="473" class="f-m" font-size="11.5" font-weight="600" fill="${C.key}" letter-spacing="0.06em">KEYSTONE 52×52U</text>
+          <text x="1686" y="492" class="f-m" font-size="10.5" fill="${C.boneSec}">HUMAN + PRE-CI LOCK</text>
+
+          <line x1="64" y1="876" x2="1856" y2="876" stroke="rgba(243,244,246,0.12)"/>
+          <g transform="translate(64, 876)">
+            ${stages.map(([code, title, meta, isKey], i) => `${i ? `<line x1="${i * 358}" y1="0" x2="${i * 358}" y2="140" stroke="rgba(243,244,246,0.10)"/>` : ''}
+              <g transform="translate(${32 + i * 358}, 34)">
+                <text x="0" y="0" class="f-m" font-size="10.5" fill="${isKey ? C.key : C.boneSec}" letter-spacing="0.08em">${code}</text>
+                <text x="0" y="26" class="f-s" font-size="15" font-weight="600" fill="${C.bone}">${title}</text>
+                <text x="0" y="48" class="f-m" font-size="11" fill="${C.muted}">${esc(meta)}</text>
+              </g>`).join('')}
+          </g>
+        </svg>`;
+      }
+
+      // ------------------------------------------------------------------ KV-03
+      function renderKV03(copy) {
+        const fs = fitSize([copy.line1, copy.line2], 84 * copy.scale, 860);
+        const sub = copy.sub ?? '多模型各司其职，如榫卯严密咬合的本地协同建筑工作台';
+        const subFs = fitSize([sub], 23, 860);
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+          <defs>
+            ${SVG_STYLE}
+            <linearGradient id="k3-stage" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F6F7F5"/><stop offset="75%" stop-color="#EEF2EE"/><stop offset="100%" stop-color="#DFE8E1"/>
+            </linearGradient>
+            <pattern id="k3-gmin" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(17,19,21,0.04)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k3-gmaj" width="120" height="120" patternUnits="userSpaceOnUse">
+              <rect width="120" height="120" fill="url(#k3-gmin)"/>
+              <path d="M 120 0 L 0 0 0 120" fill="none" stroke="rgba(17,19,21,0.08)" stroke-width="1"/>
+            </pattern>
+            <pattern id="k3-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(17,19,21,0.16)" stroke-width="1.2"/>
+            </pattern>
+          </defs>
+          <rect width="1200" height="1600" fill="${C.weave}"/>
+          <rect x="56" y="56" width="1088" height="1488" fill="none" stroke="rgba(17,19,21,0.12)"/>
+          ${lockup(84, 82, 0.21, C.ink, C.ink, C.ink, C.sec, 'rgba(17,19,21,0.22)')}
+          <text x="640" y="104" class="f-m" font-size="11.5" fill="${C.sec}" letter-spacing="0.08em">ARCHITECTURAL WORKBENCH</text>
+          <text x="640" y="124" class="f-m" font-size="11" fill="${C.muted}" letter-spacing="0.08em">SWISS 2:1 MORTISE SYSTEM</text>
+          <text x="1112" y="104" class="f-m" font-size="11.5" font-weight="600" fill="${C.ink}" text-anchor="end" letter-spacing="0.08em">PLATE NO. 03</text>
+          <text x="1112" y="124" class="f-m" font-size="11" fill="${C.muted}" text-anchor="end" letter-spacing="0.08em">2400 × 3200 PX</text>
+          <line x1="56" y1="156" x2="1144" y2="156" stroke="rgba(17,19,21,0.12)"/>
+
+          <rect x="88" y="188" width="1024" height="804" rx="8" fill="url(#k3-stage)" stroke="rgba(17,19,21,0.14)"/>
+          <rect x="88" y="188" width="1024" height="804" rx="8" fill="url(#k3-gmaj)"/>
+          <circle cx="600" cy="590" r="348" fill="none" stroke="rgba(17,19,21,0.085)" stroke-dasharray="4 6"/>
+          <line x1="88" y1="590" x2="1112" y2="590" stroke="rgba(17,19,21,0.07)"/>
+          <line x1="600" y1="188" x2="600" y2="992" stroke="rgba(17,19,21,0.07)"/>
+          ${fibOrb(600, 590, 330, 190, C.ink, null, 1.0, [[316, 284, 884, 874]])}
+          <g transform="translate(273.6, 263.6) scale(2.55)">
+            <rect x="24" y="24" width="208" height="208" fill="none" stroke="rgba(17,19,21,0.22)" stroke-width="0.6" stroke-dasharray="2 2"/>
+            ${CHANNEL_HATCH('k3-hatch')}
+            <path fill="${C.white}" stroke="${C.ink}" stroke-width="1.8" d="${SYMBOL_TOP}"/>
+            <path fill="${C.ink}" d="${SYMBOL_BOT}"/>
+            <rect x="180" y="102" width="52" height="52" rx="6" fill="${C.obsidian}"/>
+            <rect x="185" y="107" width="42" height="42" rx="3.5" fill="${C.key}"/>
+            <circle cx="46" cy="46" r="22" fill="none" stroke="rgba(17,19,21,0.35)" stroke-width="0.6" stroke-dasharray="1.5 2"/>
+            <text x="46" y="49" class="f-m" font-size="6.5" fill="${C.sec}" text-anchor="middle">R22</text>
+            <text x="128" y="14" class="f-m" font-size="6.8" fill="${C.sec}" text-anchor="middle" letter-spacing="0.08em">256U MASTER GRID · 52U : 26U</text>
+          </g>
+          <text x="116" y="220" class="f-m" font-size="11" fill="${C.muted2}" letter-spacing="0.08em">FIG. 03 — TECTONIC RATIO 2:1</text>
+          <text x="1084" y="220" class="f-m" font-size="11" fill="${C.muted2}" text-anchor="end" letter-spacing="0.08em">TOLERANCE ±0.00MM</text>
+          <text x="116" y="968" class="f-m" font-size="11" fill="${C.muted2}" letter-spacing="0.08em">GEMINI · CODEX · CLAUDE · OLLAMA</text>
+          <circle cx="966" cy="964" r="3" fill="${C.pass}"/>
+          <text x="1084" y="968" class="f-m" font-size="11" fill="${C.pass}" text-anchor="end" letter-spacing="0.08em">VERIFIED JOINT</text>
+
+          <g transform="translate(88, 1068)">
+            <g transform="translate(884, 6)">
+              <rect width="140" height="140" rx="8" fill="${C.obsidian}"/>
+              <rect x="110" y="16" width="14" height="14" rx="3" fill="${C.key}"/>
+              <text x="70" y="98" class="f-s" font-size="76" font-weight="700" fill="${C.bone}" text-anchor="middle">榫</text>
+            </g>
+            <text x="0" y="68" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line1)}</text>
+            <text x="0" y="156" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line2)}</text>
+            <text x="0" y="218" class="f-s" font-size="${subFs}" font-weight="600" fill="${C.ink}">${esc(sub)}</text>
+            <text x="0" y="254" class="f-s" font-size="15.5" fill="${C.sec}">从只读规划、人工拍板闸门、受控沙箱施工到 Pre-CI 分级门禁，构建确定性的工程交付闭环。</text>
+          </g>
+          <line x1="56" y1="1404" x2="1144" y2="1404" stroke="rgba(17,19,21,0.12)"/>
+          <text x="88" y="1476" class="f-m" font-size="12" fill="${C.sec}" letter-spacing="0.06em">NODE NATIVE SSE  ·  ZERO NPM DEPS  ·  WORKSPACE-WRITE SANDBOX  ·  INFINITE NODE DAG</text>
+          <text x="1112" y="1476" class="f-m" font-size="12" fill="${C.muted}" text-anchor="end" letter-spacing="0.06em">MIT · V1.0.13</text>
+        </svg>`;
+      }
+
+      // ------------------------------------------------------------------ KV-04
+      function renderKV04(copy) {
+        const fs = fitSize([copy.line1, copy.line2], 78 * copy.scale, 840);
+        const sub = copy.sub ?? '五阶榫卯协同流水线 · 从只读规划到零阻塞人话交付';
+        const subFs = fitSize([sub], 21, 840);
+        // One focal point: only stage 02 (the keystone gate) is lifted onto chartreuse.
+        const rows = [
+          ['01', 'CH.01 // GEMINI · READ-ONLY', '只读架构拆解与接口契约', 'agy --output-format stream-json · 3 条候选路线评分收敛'],
+          ['02', 'KEYSTONE // HUMAN APPROVAL GATE', '人工拍板闸门 · 楔石锁定', '在线审阅或改写契约指令 · 未获放行绝不触发代码写入'],
+          ['03', 'CH.02 // CODEX · SANDBOX EXEC', '受控沙箱与隔离工作树施工', '强制 workspace-write 边界 · 支持 Git Worktree 与会话续跑'],
+          ['04', 'GATE.04 // PRE-CI XHIGH AUDIT', '两级门禁审查与高危自动升档', '命中 auth / payment / deploy 自动升档 xhigh · 拦截即打回'],
+          ['05', 'CH.05 // VERIFIED PLAIN-SPEAK DIFF', '核实真实 Diff · 10 秒人话交付汇报', '剥离冗长终端噪音，向决策者输出清晰可信的变更总览'],
+        ];
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+          <defs>
+            ${SVG_STYLE}
+            <pattern id="k4-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(243,244,246,0.025)" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="1200" height="1600" fill="${C.charcoal}"/>
+          <rect x="56" y="56" width="1088" height="1488" fill="url(#k4-grid)" stroke="rgba(243,244,246,0.12)"/>
+          ${lockup(84, 82, 0.21, C.bone, C.key, C.bone, C.boneSec, 'rgba(243,244,246,0.24)')}
+          <text x="1112" y="104" class="f-m" font-size="11.5" fill="${C.bone}" text-anchor="end" letter-spacing="0.08em">PLATE NO. 04 // PIPELINE TOTEM</text>
+          <text x="1112" y="124" class="f-m" font-size="11" fill="${C.boneSec}" text-anchor="end" letter-spacing="0.08em">FIVE-STAGE EXACT JOINT</text>
+          <line x1="56" y1="156" x2="1144" y2="156" stroke="rgba(243,244,246,0.10)"/>
+          <text x="88" y="256" class="f-d" font-size="${fs}" fill="${C.bone}">${esc(copy.line1)}</text>
+          <text x="88" y="340" class="f-d" font-size="${fs}" fill="${C.bone}">${accentLast(copy.line2, C.key)}</text>
+          <text x="88" y="394" class="f-s" font-size="${subFs}" font-weight="500" fill="${C.boneSec}">${esc(sub)}</text>
+          ${fibOrb(1018, 298, 74, 110, C.bone, null, 0.9)}
+          ${rows.map(([idx, code, title, meta], i) => {
+            const y = 456 + i * 180;
+            const key = i === 1;
+            const ink = key ? C.ink : C.bone;
+            const sec = key ? C.sec : C.boneSec;
+            return `<g transform="translate(88, ${y})">
+              <rect width="1024" height="158" rx="8" fill="${key ? C.key : C.charRaised}" ${key ? '' : 'stroke="rgba(243,244,246,0.08)"'}/>
+              <text x="36" y="96" class="f-d" font-size="64" fill="${ink}">${idx}</text>
+              <line x1="140" y1="24" x2="140" y2="134" stroke="${key ? 'rgba(17,19,21,0.18)' : 'rgba(243,244,246,0.12)'}"/>
+              <text x="172" y="44" class="f-m" font-size="11.5" font-weight="600" fill="${key ? C.ink : C.boneSec}" letter-spacing="0.09em">${code}</text>
+              <text x="172" y="88" class="f-s" font-size="26" font-weight="700" fill="${ink}">${title}</text>
+              <text x="172" y="124" class="f-m" font-size="13" fill="${sec}">${meta}</text>
+              <circle cx="957" cy="79" r="6" fill="${key ? C.ink : C.passDark}"/>
+            </g>${i < rows.length - 1 ? `<line x1="600" y1="${y + 158}" x2="600" y2="${y + 180}" stroke="rgba(243,244,246,0.22)" stroke-width="2"/>
+              <rect x="580" y="${y + 162}" width="40" height="14" rx="3" fill="${C.charRaised}" stroke="${C.charcoal}" stroke-width="2"/>` : ''}`;
+          }).join('')}
+          <line x1="56" y1="1456" x2="1144" y2="1456" stroke="rgba(243,244,246,0.10)"/>
+          <text x="88" y="1504" class="f-m" font-size="12" fill="${C.boneSec}" letter-spacing="0.06em">TENON WORKBENCH V1.0.13  ·  LOCAL MULTI-AGENT STUDIO</text>
+          <text x="1112" y="1504" class="f-m" font-size="12" fill="${C.boneSec}" text-anchor="end" letter-spacing="0.06em">MANY MODELS. ONE EXACT JOINT.</text>
+        </svg>`;
+      }
+
+      // ------------------------------------------------------------------ KV-08
+      function renderKV08(copy) {
+        const fs = fitSize([copy.line1, copy.line2], 68 * copy.scale, 680);
+        const sub = copy.sub ?? '本地优先的多 Agent 与无限节点画布协同工作台';
+        const subFs = fitSize([sub], 20, 680);
+        // Clear space = 25% of the 296px tile (74px) per BRAND_GUIDELINES §3; nothing is drawn inside it.
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+          <defs>
+            ${SVG_STYLE}
+            <linearGradient id="k8-stage" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#F6F7F5"/><stop offset="100%" stop-color="#E2ECE5"/>
+            </linearGradient>
+            <pattern id="k8-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(17,19,21,0.04)" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="1280" height="640" fill="${C.weave}"/>
+          <rect x="36" y="36" width="1208" height="568" rx="8" fill="url(#k8-stage)" stroke="rgba(17,19,21,0.12)"/>
+          <rect x="36" y="36" width="1208" height="568" rx="8" fill="url(#k8-grid)"/>
+          ${lockup(76, 78, 0.22, C.ink, C.ink, C.ink, C.sec, 'rgba(17,19,21,0.22)')}
+          <text x="80" y="258" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line1)}</text>
+          <text x="80" y="330" class="f-d" font-size="${fs}" fill="${C.ink}">${esc(copy.line2)}</text>
+          <text x="80" y="388" class="f-s" font-size="${subFs}" font-weight="600" fill="${C.ink}">${esc(sub)}</text>
+          <text x="80" y="422" class="f-m" font-size="12.5" fill="${C.sec}">Gemini  ·  Codex  ·  Claude Code  ·  Ollama  ·  Pre-CI xhigh Gate</text>
+          <g transform="translate(80, 492)">
+            <rect width="388" height="44" rx="6" fill="${C.obsidian}"/>
+            <rect x="16" y="14" width="16" height="16" rx="3" fill="${C.key}"/>
+            <text x="44" y="27" class="f-m" font-size="12" fill="${C.bone}" letter-spacing="0.06em">ZERO NPM DEPS  ·  MIT OPEN SOURCE</text>
+          </g>
+          <rect x="774" y="98" width="444" height="444" fill="none" stroke="rgba(17,19,21,0.16)" stroke-dasharray="3 5"/>
+          ${corners(774, 98, 1218, 542, 'rgba(17,19,21,0.32)')}
+          <line x1="774" y1="320" x2="848" y2="320" stroke="rgba(17,19,21,0.22)"/>
+          <text x="811" y="312" class="f-m" font-size="9.5" fill="${C.muted}" text-anchor="middle" letter-spacing="0.08em">74PX</text>
+          <text x="774" y="566" class="f-m" font-size="10" fill="${C.muted}" letter-spacing="0.08em">CLEAR SPACE · 25% OF MARK WIDTH</text>
+          <g transform="translate(848, 172)">
+            <rect width="296" height="296" rx="62" fill="${C.obsidian}"/>
+            <g transform="translate(44 44) scale(0.8125)">
+              <path fill="${C.bone}" d="${SYMBOL_TOP}"/>
+              <path fill="${C.bone}" d="${SYMBOL_BOT}"/>
+              <rect fill="${C.key}" x="180" y="102" width="52" height="52" rx="6"/>
+            </g>
+          </g>
+        </svg>`;
+      }
+
+      const RENDER = { 'KV-01': renderKV01, 'KV-02': renderKV02, 'KV-03': renderKV03, 'KV-04': renderKV04, 'KV-08': renderKV08 };
+
+      // ---------------------------------------------------------- Font embedding
+      // An SVG drawn through <img>/canvas, or opened offline, cannot reach Google Fonts, so exports
+      // fell back to whatever was installed. We fetch per-poster glyph subsets (text=) and inline them.
+      const FONT_SPECS = [
+        ['Space Grotesk', '500;600;700'],
+        ['Noto Sans SC', '400;500;600;700'],
+        ['JetBrains Mono', '400;500;600'],
+      ];
+
+      function collectGlyphs(svg) {
+        const chunks = [];
+        svg.replace(/<text\b[^>]*>([\s\S]*?)<\/text>/g, (_, inner) => { chunks.push(inner.replace(/<[^>]+>/g, '')); return ''; });
+        const plain = chunks.join('')
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+        return Array.from(new Set(Array.from(plain + ' '))).sort().join('');
+      }
+
+      function toBase64(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin);
+      }
+
+      async function embedFonts(svg, opts = {}) {
+        const fetchImpl = opts.fetch || fetch;
+        const headers = opts.headers || {};
+        const glyphs = encodeURIComponent(collectGlyphs(svg));
+        const blocks = await Promise.all(FONT_SPECS.map(async ([family, weights]) => {
+          const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@${weights}&text=${glyphs}`;
+          const res = await fetchImpl(url, { headers });
+          if (!res.ok) throw new Error(`${family}: HTTP ${res.status}`);
+          let css = await res.text();
+          const urls = Array.from(new Set(css.match(/https:\/\/fonts\.gstatic\.com\/[^)'"\s]+/g) || []));
+          await Promise.all(urls.map(async (u) => {
+            const fr = await fetchImpl(u, { headers });
+            if (!fr.ok) throw new Error(`${family}: font HTTP ${fr.status}`);
+            const bytes = new Uint8Array(await fr.arrayBuffer());
+            const isWoff2 = bytes[0] === 0x77 && bytes[1] === 0x4F && bytes[2] === 0x46 && bytes[3] === 0x32;
+            css = css.split(u).join(`data:${isWoff2 ? 'font/woff2' : 'font/ttf'};base64,${toBase64(bytes)}`);
+          }));
+          return css.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+        }));
+        return svg.replace('<defs>', `<defs><style>${blocks.join('\n')}</style>`);
+      }
+
+      return { RENDER, COPY_PRESETS, embedFonts, collectGlyphs, esc };
+    })();
+    /* KV-CORE:END */
+  </script>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const { RENDER, COPY_PRESETS, embedFonts, esc } = KV;
+
+      const state = {
+        filter: 'all',
+        surface: 'weave',
+        copyMode: 'bilingual',
+        grid: 'standard',
+        line1: COPY_PRESETS.bilingual.line1,
+        line2: COPY_PRESETS.bilingual.line2,
+        sub: null, // null = each poster's own default subtitle
+      };
+
+      const currentCopy = () => ({
+        line1: state.line1,
+        line2: state.line2,
+        sub: state.sub,
+        scale: COPY_PRESETS[state.copyMode].scale,
+      });
+
+      const vector = (id) => () => RENDER[id](currentCopy());
+
+      const EXHIBITS = [
+        {
+          id: 'KV-01', mount: 'mountLandscape', tags: ['landscape'],
+          code: 'KV-01 // HERO LANDSCAPE · DAYLIGHT', dims: '3840 × 2160',
+          desc: '建筑白昼版官网/发布会首屏主视觉（2:1 榫卯构造 + 无限 DAG 节点拓扑）',
+          type: 'vector', w: 1920, h: 1080, dpr: 2, render: vector('KV-01'),
+          filePng: '../01_核心主视觉海报_瑞士建筑制图/KV-01_Hero_Landscape_Daylight_16x9_3840x2160.png',
+          fileSvg: '../01_核心主视觉海报_瑞士建筑制图/KV-01_Hero_Landscape_Daylight_16x9.svg',
+        },
+        {
+          id: 'KV-02', mount: 'mountLandscape', tags: ['landscape'],
+          code: 'KV-02 // HERO LANDSCAPE · CHARCOAL', dims: '3840 × 2160',
+          desc: '建筑暗房版旗舰主视觉（256×256 工程制图切面 + #EEFF82 楔石点睛）',
+          type: 'vector', w: 1920, h: 1080, dpr: 2, render: vector('KV-02'),
+          filePng: '../01_核心主视觉海报_瑞士建筑制图/KV-02_Hero_Landscape_Charcoal_16x9_3840x2160.png',
+          fileSvg: '../01_核心主视觉海报_瑞士建筑制图/KV-02_Hero_Landscape_Charcoal_16x9.svg',
+        },
+        {
+          id: 'KV-05', mount: 'mountLandscape', tags: ['landscape', 'macro'],
+          code: 'KV-05 // TACTILE MACRO · OBSIDIAN & TITANIUM', dims: '3840 × 2160',
+          desc: '工业微距材质概念大片（哑光黑曜石与喷砂钛金属实体咬合 + 楔石微距静物）',
+          type: 'raster',
+          filePng: '../02_工业微距材质概念海报/KV-05_Concept_Macro_Charcoal_16x9_3840x2160.png',
+        },
+        {
+          id: 'KV-03', mount: 'mountPortrait', tags: ['portrait'],
+          code: 'KV-03 // MASTER PORTRAIT · DAYLIGHT', dims: '2400 × 3200',
+          desc: '瑞士构成主义竖版主形象海报（榫卯几何解构 + 斐波那契 ThinkingOrb）',
+          type: 'vector', w: 1200, h: 1600, dpr: 2, render: vector('KV-03'),
+          filePng: '../01_核心主视觉海报_瑞士建筑制图/KV-03_Master_Portrait_Daylight_3x4_2400x3200.png',
+          fileSvg: '../01_核心主视觉海报_瑞士建筑制图/KV-03_Master_Portrait_Daylight_3x4.svg',
+        },
+        {
+          id: 'KV-04', mount: 'mountPortrait', tags: ['portrait'],
+          code: 'KV-04 // MASTER PORTRAIT · PIPELINE TOTEM', dims: '2400 × 3200',
+          desc: '纵向五阶榫卯协同流水线图腾海报（突出 02 人工拍板楔石闸门）',
+          type: 'vector', w: 1200, h: 1600, dpr: 2, render: vector('KV-04'),
+          filePng: '../01_核心主视觉海报_瑞士建筑制图/KV-04_Master_Portrait_Charcoal_3x4_2400x3200.png',
+          fileSvg: '../01_核心主视觉海报_瑞士建筑制图/KV-04_Master_Portrait_Charcoal_3x4.svg',
+        },
+        {
+          id: 'KV-06', mount: 'mountPortrait', tags: ['portrait', 'macro'],
+          code: 'KV-06 // TACTILE MACRO · ALABASTER & SLATE', dims: '2400 × 3200',
+          desc: '北向天光工业微距竖版海报（浇筑矿物石膏、阳极氧化铝与黑曜石咬合标本）',
+          type: 'raster',
+          filePng: '../02_工业微距材质概念海报/KV-06_Concept_Macro_Daylight_3x4_2400x3200.png',
+        },
+        {
+          id: 'KV-07', mount: 'mountSystem', tags: ['system'],
+          code: 'KV-07 // 3×3 BRAND KIT OVERVIEW BOARD', dims: '3600 × 2700',
+          desc: '九宫格全景品牌视觉世界总览展板（标志、网格、节点画布、色板、字阶、材质、遥测）',
+          type: 'raster',
+          filePng: '../03_全套延展KV全景展板/KV-07_Brand_Kit_Overview_Board_3x3_3600x2700.png',
+          fileSvg: '../03_全套延展KV全景展板/KV-07_Brand_Kit_Overview_Board_3x3.svg',
+        },
+        {
+          id: 'KV-08', mount: 'mountSystem', tags: ['system'],
+          code: 'KV-08 // GITHUB SOCIAL PREVIEW & README BANNER', dims: '2560 × 1280',
+          desc: '开源仓库专属 2:1 社交分享卡片与 README 顶栏视觉',
+          type: 'vector', w: 1280, h: 640, dpr: 2, render: vector('KV-08'),
+          filePng: '../03_全套延展KV全景展板/KV-08_GitHub_Social_Preview_2560x1280.png',
+          fileSvg: '../03_全套延展KV全景展板/KV-08_GitHub_Social_Preview_2x1.svg',
+        },
+      ];
+
+      let toastTimer = null;
+      function showToast(msg, ms = 2600) {
+        const el = document.getElementById('toastStatus');
+        el.textContent = msg;
+        el.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+
+      // Returns { svg, embedded }. Offline, the export still works but uses locally installed fonts.
+      async function exportableSvg(ex) {
+        const raw = ex.render();
+        try {
+          return { svg: await embedFonts(raw), embedded: true };
+        } catch (err) {
+          console.warn('[TENON KV] font embedding failed, exporting without embedded fonts:', err);
+          return { svg: raw, embedded: false };
+        }
+      }
+
+      const busy = new Set();
+      async function exportLivePng(ex) {
+        if (busy.has(ex.id)) return;
+        busy.add(ex.id);
+        showToast(`正在嵌入字体并渲染 ${ex.id}…`, 60000);
+        try {
+          const { svg, embedded } = await exportableSvg(ex);
+          const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+          const img = new Image();
+          img.src = url;
+          try {
+            await img.decode();
+          } catch (err) {
+            URL.revokeObjectURL(url);
+            showToast('浏览器无法栅格化该 SVG，已打开预渲染原片');
+            window.open(ex.filePng, '_blank');
+            return;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = ex.w * ex.dpr;
+          canvas.height = ex.h * ex.dpr;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+          if (!pngBlob) throw new Error('toBlob returned null');
+          downloadBlob(pngBlob, `${ex.id}_Custom_${canvas.width}x${canvas.height}.png`);
+          showToast(embedded
+            ? `已导出 ${ex.id} PNG (${canvas.width}×${canvas.height})`
+            : `已导出 ${ex.id} PNG，但字体未能嵌入（离线），字形可能回退`, 4200);
+        } catch (err) {
+          console.error(err);
+          showToast(`导出失败：${err.message || err}`, 4200);
+        } finally {
+          busy.delete(ex.id);
+        }
+      }
+
+      async function exportLiveSvg(ex) {
+        showToast(`正在嵌入字体 ${ex.id}…`, 60000);
+        const { svg, embedded } = await exportableSvg(ex);
+        downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${ex.id}_Vector.svg`);
+        showToast(embedded
+          ? `已导出 ${ex.id} 矢量 SVG（字体已内嵌）`
+          : `已导出 ${ex.id} SVG，但字体未能嵌入（离线）`, 4200);
+      }
+
+      function openLightbox(ex) {
+        const modal = document.getElementById('lightboxModal');
+        const stage = document.getElementById('lightboxStage');
+        const label = document.getElementById('lightboxLabel');
+        label.textContent = `${ex.code}  ·  ${ex.dims} PX`;
+        stage.innerHTML = ex.type === 'vector'
+          ? ex.render()
+          : `<img src="${ex.filePng}" alt="${esc(ex.desc)}" />`;
+        modal.hidden = false;
+      }
+
+      function mountExhibits() {
+        const mounts = {
+          mountLandscape: document.getElementById('mountLandscape'),
+          mountPortrait: document.getElementById('mountPortrait'),
+          mountSystem: document.getElementById('mountSystem'),
+        };
+        Object.values(mounts).forEach((m) => { m.innerHTML = ''; });
+
+        EXHIBITS.forEach((ex) => {
+          const visible = state.filter === 'all' || ex.tags.includes(state.filter);
+          const unit = document.createElement('article');
+          unit.className = 'kv-unit';
+          unit.dataset.exhibitId = ex.id;
+          unit.hidden = !visible;
+
+          const previewHtml = ex.type === 'vector'
+            ? ex.render()
+            : `<img src="${ex.filePng}" alt="${esc(ex.desc)}" loading="lazy" />`;
+
+          const pngLabel = ex.w * ex.dpr >= 3840 ? '导出 4K PNG' : `导出 PNG ${ex.w * ex.dpr}×${ex.h * ex.dpr}`;
+          const actionsHtml = ex.type === 'vector'
+            ? `<button type="button" class="btn-quiet" data-act="zoom">全屏检视</button>
+               <button type="button" class="btn-quiet" data-act="svg">导出 SVG</button>
+               <button type="button" class="btn-quiet" data-act="png">${pngLabel}</button>`
+            : `<button type="button" class="btn-quiet" data-act="zoom">全屏检视</button>
+               ${ex.fileSvg ? `<a class="btn-quiet" href="${ex.fileSvg}" download>原版 SVG</a>` : ''}
+               <a class="btn-quiet" href="${ex.filePng}" download>下载高清原片</a>`;
+
+          unit.innerHTML = `
+            <div class="kv-external-head">
+              <span class="kv-caption-left">${esc(ex.code)}</span>
+              <span class="kv-caption-right">${esc(ex.dims)}</span>
+            </div>
+            <div class="kv-frame">
+              <div class="kv-canvas-mount" role="button" tabindex="0" aria-label="点击放大检视 ${esc(ex.id)}">${previewHtml}</div>
+            </div>
+            <div class="kv-toolbar">
+              <p class="kv-desc">${esc(ex.desc)}</p>
+              <div class="kv-actions">${actionsHtml}</div>
+            </div>
+          `;
+
+          const canvasMount = unit.querySelector('.kv-canvas-mount');
+          canvasMount.addEventListener('click', () => openLightbox(ex));
+          canvasMount.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openLightbox(ex);
+            }
+          });
+
+          unit.querySelectorAll('[data-act]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const act = btn.dataset.act;
+              if (act === 'zoom') openLightbox(ex);
+              if (act === 'svg') exportLiveSvg(ex);
+              if (act === 'png') exportLivePng(ex);
+            });
+          });
+
+          mounts[ex.mount].appendChild(unit);
+        });
+
+        document.querySelectorAll('.kv-section').forEach((sec) => {
+          const anyVisible = Array.from(sec.querySelectorAll('.kv-unit')).some((u) => !u.hidden);
+          sec.hidden = !anyVisible;
+        });
+      }
+
+      document.querySelectorAll('[data-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          document.querySelectorAll('[data-filter]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          mountExhibits();
+        });
+      });
+
+      document.getElementById('exportHeroBtn').addEventListener('click', () => {
+        exportLivePng(EXHIBITS[0]);
+      });
+
+      const lightboxModal = document.getElementById('lightboxModal');
+      document.getElementById('lightboxCloseBtn').addEventListener('click', () => {
+        lightboxModal.hidden = true;
+      });
+      lightboxModal.addEventListener('click', (e) => {
+        if (e.target === lightboxModal || e.target.id === 'lightboxStage') {
+          lightboxModal.hidden = true;
+        }
+      });
+
+      const tweaksOpenBtn = document.getElementById('tweaksOpenBtn');
+      const tweaksPanel = document.getElementById('tweaksPanel');
+      const tweaksCloseBtn = document.getElementById('tweaksCloseBtn');
+
+      function setTweaksOpen(open) {
+        tweaksPanel.hidden = !open;
+        tweaksOpenBtn.hidden = open;
+      }
+
+      tweaksOpenBtn.addEventListener('click', () => setTweaksOpen(true));
+      tweaksCloseBtn.addEventListener('click', () => setTweaksOpen(false));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!lightboxModal.hidden) {
+            lightboxModal.hidden = true;
+          } else if (!tweaksPanel.hidden) {
+            setTweaksOpen(false);
+          }
+          return;
+        }
+        const tag = (e.target && e.target.tagName) || '';
+        if ((e.key === 't' || e.key === 'T') && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          setTweaksOpen(tweaksPanel.hidden);
+        }
+      });
+
+      document.querySelectorAll('[data-surface-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.surface = btn.dataset.surfaceOpt;
+          document.documentElement.setAttribute('data-surface', state.surface);
+          document.querySelectorAll('[data-surface-opt]').forEach((b) => {
+            b.setAttribute('aria-checked', String(b === btn));
+          });
+        });
+      });
+
+      document.querySelectorAll('[data-grid-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.grid = btn.dataset.gridOpt;
+          document.documentElement.setAttribute('data-grid', state.grid);
+          document.querySelectorAll('[data-grid-opt]').forEach((b) => {
+            b.setAttribute('aria-checked', String(b === btn));
+          });
+        });
+      });
+
+      const in1 = document.getElementById('customLine1');
+      const in2 = document.getElementById('customLine2');
+      const inSub = document.getElementById('customSub');
+
+      document.querySelectorAll('[data-copy-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.copyMode = btn.dataset.copyOpt;
+          const preset = COPY_PRESETS[state.copyMode];
+          state.line1 = preset.line1;
+          state.line2 = preset.line2;
+          state.sub = preset.sub;
+          in1.value = state.line1;
+          in2.value = state.line2;
+          inSub.value = state.sub || '';
+          document.querySelectorAll('[data-copy-opt]').forEach((b) => {
+            b.setAttribute('aria-checked', String(b === btn));
+          });
+          mountExhibits();
+        });
+      });
+
+      let inputTimer = null;
+      [in1, in2, inSub].forEach((inp) => {
+        inp.addEventListener('input', () => {
+          state.line1 = in1.value || 'TENON';
+          state.line2 = in2.value || 'One exact joint.';
+          state.sub = inSub.value.trim() ? inSub.value : null;
+          clearTimeout(inputTimer);
+          inputTimer = setTimeout(mountExhibits, 120);
+        });
+      });
+
+      mountExhibits();
+    })();
+  </script>
+</body>
+</html>
