@@ -32,7 +32,9 @@
 | **Surgical Chartreuse** | `#EEFF82` | Keystone accent on dark / obsidian ONLY, primary CTA |
 | **Verified Forest** | `#1F7A4D` | Passing Pre-CI / ready telemetry dot |
 
-> **Contrast Rule**: Never place raw Chartreuse `#EEFF82` on a white or alabaster `#EFF1F4` background. On light surfaces, use pure monochrome `#111315` or place the dark/chartreuse mark inside an Obsidian `#141618` container.
+> **Contrast Rule**: Never place raw Chartreuse `#EEFF82` on a white or alabaster `#EFF1F4` background **as a bare mark, dot, label or text colour**. On light surfaces, use pure monochrome `#111315` or place the dark/chartreuse mark inside an Obsidian `#141618` container.
+>
+> **Single exception — the primary CTA button** (`DESIGN.md` §2 Hero CTA Strike): a chartreuse-filled button may sit on a light surface because its label is `#111315` ink (≈17:1 contrast). Its edge must be drawn by a `1px rgba(17,19,21,0.22)` ink hairline, since the fill alone is ≈1.1:1 against white. One such button per screen.
 
 ---
 

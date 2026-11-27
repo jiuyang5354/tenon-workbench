@@ -1849,6 +1849,7 @@
       const px = Math.round(state.panX);
       const py = Math.round(state.panY);
       const z = Number(state.zoom.toFixed(4));
+      viewportEl.classList.toggle('is-overview-scale', z <= 0.6);
       worldEl.style.transform = Math.abs(z - 1) < 0.001
         ? `translate(${px}px, ${py}px)`
         : `translate(${px}px, ${py}px) scale(${z})`;
@@ -2828,9 +2829,7 @@
                         <div class="wf-toggle-label">${escapeHtml(t.label)}</div>
                         ${t.desc ? `<div class="wf-toggle-desc">${escapeHtml(t.desc)}</div>` : ''}
                       </div>
-                      <button type="button" class="wf-switch" role="switch" aria-checked="${checked}" data-ic-toggle="${escapeHtml(t.key)}" aria-label="${escapeHtml(t.label)}">
-                        <span class="wf-switch-thumb"></span>
-                      </button>
+                      <input type="checkbox" class="control-switch" role="switch" ${checked ? 'checked' : ''} data-ic-toggle="${escapeHtml(t.key)}" aria-label="${escapeHtml(t.label)}" />
                     </div>`;
                 })
                 .join('')

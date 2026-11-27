@@ -1,0 +1,212 @@
+/* ==========================================================================
+   TENON 路 tokens 鈥?Design tokens: surfaces, ink, accents, radii, type, motion
+   Load order matters: files are linked 00 鈫?09 in public/index.html.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  /* Figma Weave Harmonized Cool-Mineral Architectural Surfaces (Pure Neutral, Zero Hue Wash) */
+  --bg-canvas: #eff1f4;
+  --bg-canvas-stage: #f4f5f7;
+  --bg-sidebar: #e9ecf0;
+  --bg-surface-1: #ffffff;
+  --bg-surface-2: #f3f5f7;
+  --bg-surface-3: #e7ebf0;
+  --bg-inset-light: #111315;
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  /* Crisp Architectural Ink Hierarchy */
+  --ink-primary: #111315;
+  --ink-secondary: #4e5562;
+  --ink-muted: #848b98;
+  --ink-inverse: #ffffff;
+  /* Hairlines & Orthogonal Blueprint Grid */
+  --line-subtle: rgba(17, 19, 21, 0.085);
+  --line-strong: rgba(17, 19, 21, 0.16);
+  --hatch-line: rgba(17, 19, 21, 0.042);
+  --grid-minor: rgba(17, 19, 21, 0.036);
+  --grid-major: rgba(17, 19, 21, 0.072);
+  --hover-film: rgba(17, 19, 21, 0.048);
+  --dot-matrix: rgba(17, 19, 21, 0.13);
+  /* Architectural Ink Emphasis + Surgical Chartreuse Hero CTA (#EEFF82) */
+  --accent: #111315;
+  --accent-hex: #111315;
+  --accent-dim: rgba(17, 19, 21, 0.068);
+  --accent-ink: #ffffff;
+  --cta-bg: #eeff82;
+  --cta-bg-hover: #e3fa5d;
+  --cta-ink: #111315;
+  --effort-accent: #5d7300;
+  --effort-glint: #d9f549;
+  /* Canvas Wires & Minimap */
+  --wire-idle: #bcc4cc;
+  --wire-active: #111315;
+  --wire-done: #6a9176;
+  --minimap-vp-stroke: #111315;
+  --minimap-vp-fill: rgba(17, 19, 21, 0.06);
+  /* Ambient Architectural Elevation (No Neon Glows!) */
+  --shadow-card: 0 1px 2px rgba(17, 19, 21, 0.04), 0 8px 22px -8px rgba(17, 19, 21, 0.065);
+  --shadow-float: 0 2px 6px rgba(17, 19, 21, 0.05), 0 16px 36px -10px rgba(17, 19, 21, 0.11);
+  /* Muted Semantic & Diff Tokens */
+  --state-ok: #1f7a4d;
+  --state-warn: #b45309;
+  --state-err: #c23b2b;
+  --diff-add-bg: oklch(0.74 0.14 150 / 0.14);
+  --diff-add-fg: oklch(0.38 0.12 150);
+  --diff-add-gutter: oklch(0.74 0.14 150 / 0.24);
+  --diff-del-bg: oklch(0.66 0.17 25 / 0.11);
+  --diff-del-fg: oklch(0.45 0.17 27);
+  --diff-del-gutter: oklch(0.66 0.17 25 / 0.20);
+  /* Scrollbar */
+  --scroll-thumb: rgba(17, 19, 21, 0.15);
+  --scroll-thumb-hover: rgba(17, 19, 21, 0.28);
+  /* Typography (Zero Inter / Roboto / Arial / Fraunces / system-ui; CJK-safe mono stack — NEVER falls back to Windows SimSun!) */
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', monospace;
+  /* Crisp Architectural Shell Dimensions & Nested Radii (outer - padding >= 4px) */
+  --sidebar-w: 248px;
+  --inspector-w: 448px;
+  --topbar-h: 48px;
+  --radius-sharp: 8px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --base-font-size: 14px;
+}
+
+html[data-surface="paper"] {
+  color-scheme: light;
+  --bg-canvas: #f3f2ee;
+  --bg-canvas-stage: #f6f5f1;
+  --bg-sidebar: #eceae4;
+  --bg-surface-1: #ffffff;
+  --bg-surface-2: #f5f4f0;
+  --bg-surface-3: #eae8e1;
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --ink-primary: #141413;
+  --ink-secondary: #53524d;
+  --ink-muted: #8a8880;
+  --wire-idle: #c5c2b9;
+  --wire-done: #6c8d74;
+}
+
+html[data-surface="charcoal"] {
+  color-scheme: dark;
+  --bg-canvas: #181a1e;
+  --bg-canvas-stage: #1d2025;
+  --bg-sidebar: #141619;
+  --bg-surface-1: #22252b;
+  --bg-surface-2: #2a2e35;
+  --bg-surface-3: #333841;
+  --bg-inset-light: #353a42;
+  --glass-bg: rgba(33, 36, 41, 0.92);
+  --ink-primary: #f2f4f8;
+  --ink-secondary: #b4bac5;
+  --ink-muted: #929aa8;
+  --ink-inverse: #f2f4f8;
+  --line-subtle: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --hatch-line: rgba(255, 255, 255, 0.036);
+  --grid-minor: rgba(255, 255, 255, 0.032);
+  --grid-major: rgba(255, 255, 255, 0.068);
+  --hover-film: rgba(255, 255, 255, 0.07);
+  --dot-matrix: rgba(255, 255, 255, 0.16);
+  --accent: #3b414b;
+  --accent-hex: #d6dbe4;
+  --accent-dim: rgba(255, 255, 255, 0.09);
+  --accent-ink: #f4f6fa;
+  --cta-bg: #eeff82;
+  --cta-bg-hover: #e5fa64;
+  --cta-ink: #111315;
+  --effort-accent: #d8f25a;
+  --effort-glint: #ffffff;
+  --wire-idle: rgba(255, 255, 255, 0.25);
+  --wire-active: #eeff82;
+  --wire-done: #6ec48f;
+  --minimap-vp-stroke: rgba(238, 255, 130, 0.55);
+  --minimap-vp-fill: rgba(238, 255, 130, 0.06);
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.26), 0 10px 26px -10px rgba(0, 0, 0, 0.42);
+  --shadow-float: 0 4px 12px rgba(0, 0, 0, 0.34), 0 18px 42px -12px rgba(0, 0, 0, 0.58);
+  --state-ok: #4ade80;
+  --state-warn: #fbbf24;
+  --state-err: #f87171;
+  --diff-add-bg: oklch(0.70 0.14 152 / 0.14);
+  --diff-add-fg: oklch(0.82 0.12 152);
+  --diff-add-gutter: oklch(0.70 0.14 152 / 0.24);
+  --diff-del-bg: oklch(0.64 0.17 22 / 0.15);
+  --diff-del-fg: oklch(0.79 0.14 22);
+  --diff-del-gutter: oklch(0.64 0.17 22 / 0.24);
+  --scroll-thumb: rgba(255, 255, 255, 0.16);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.28);
+}
+
+html[data-accent="ink"] {
+  --cta-bg: #111315;
+  --cta-bg-hover: #262a2f;
+  --cta-ink: #ffffff;
+  --cta-border: #111315;
+  --effort-accent: #1c2026;
+  --effort-glint: #8892a0;
+}
+
+html[data-surface="charcoal"][data-accent="ink"] {
+  --cta-bg: #f4f5f6;
+  --cta-bg-hover: #e2e5e9;
+  --cta-ink: #141618;
+  --cta-border: #f4f5f6;
+  --effort-accent: #e5e8ee;
+  --effort-glint: #ffffff;
+}
+
+html[data-accent="sage"] {
+  --accent: #1e4d37;
+  --accent-hex: #1e4d37;
+  --accent-dim: rgba(30, 77, 55, 0.09);
+  --accent-ink: #ffffff;
+  --cta-bg: #d4ead9;
+  --cta-bg-hover: #c0e0c7;
+  --cta-ink: #123524;
+  --cta-border: rgba(30, 77, 55, 0.18);
+  --effort-accent: #1f7a4d;
+  --effort-glint: #9ce6be;
+}
+
+html[data-surface="charcoal"][data-accent="sage"] {
+  --accent: #8ad3a5;
+  --accent-hex: #8ad3a5;
+  --accent-dim: rgba(138, 211, 165, 0.12);
+  --accent-ink: #112419;
+  --cta-bg: #8ad3a5;
+  --cta-bg-hover: #76c794;
+  --cta-ink: #112419;
+  --cta-border: rgba(138, 211, 165, 0.3);
+}
+
+html[data-inspector="compact"] {
+  --inspector-w: 380px;
+}
+
+html[data-inspector="wide"] {
+  --inspector-w: 580px;
+}
+
+@property --agent-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+:root {
+  --chat-measure: min(1060px, 100%);
+}
+
+html[data-chat-width="standard"] {
+  --chat-measure: min(860px, 100%);
+}
+
+html[data-chat-width="wide"] {
+  --chat-measure: min(1060px, 100%);
+}
+
+html[data-chat-width="full"] {
+  --chat-measure: 100%;
+}

@@ -60,6 +60,7 @@
     waveAmplitude: 55,
     crosshairs: false,
     hatch: false,
+    glass: true,
     motion: true,
   };
 
@@ -167,6 +168,7 @@
     root.dataset.canvasScale = String(t.canvasScale || '2');
     root.dataset.canvasGrid = String(t.canvasGrid || 'dots');
     root.dataset.crosshairs = t.crosshairs ? 'on' : 'off';
+    root.dataset.glass = t.glass ? 'on' : 'off';
     root.dataset.hatch = t.hatch ? 'on' : 'off';
     root.dataset.motion = t.motion ? 'on' : 'off';
     root.style.setProperty('--base-font-size', `${t.fontSize}px`);
@@ -196,6 +198,7 @@
     el('tweakWaveRange').value = String(t.waveAmplitude);
     el('tweakWaveVal').textContent = `${t.waveAmplitude}%`;
     el('tweakCrosshairs').checked = Boolean(t.crosshairs);
+    el('tweakGlass').checked = Boolean(t.glass);
     el('tweakHatch').checked = Boolean(t.hatch);
     el('tweakMotion').checked = Boolean(t.motion);
 
@@ -275,7 +278,7 @@
         <span class="toast-title">${escapeHtml(title)}</span>
         ${body ? `<span class="toast-body">${escapeHtml(body)}</span>` : ''}
       </div>
-      <button type="button" class="toast-close" aria-label="关闭通知">
+      <button type="button" class="toast-close btn-icon control-compact" aria-label="关闭通知">
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>`;
 
@@ -309,10 +312,15 @@
   }
 
   function formatInline(s) {
-    return s
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
+    const emphasis = (text) => text
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    return s.split(/(`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/gi).map((token, index) => {
+      if (index % 2 === 0) return emphasis(token);
+      if (token.startsWith('`')) return `<code>${token.slice(1, -1)}</code>`;
+      const split = token.indexOf('](');
+      return `<a href="${token.slice(split + 2, -1)}" target="_blank" rel="noopener noreferrer">${emphasis(token.slice(1, split))}</a>`;
+    }).join('');
   }
 
   function renderMarkdown(raw) {
@@ -322,8 +330,9 @@
     return blocks
       .map((part) => {
         if (part.startsWith('```') && part.endsWith('```')) {
-          const inner = part.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/```$/, '');
-          return `<pre><code>${escapeHtml(inner)}</code></pre>`;
+          const fence = /^```([\w+-]*)\r?\n/.exec(part);
+          const inner = part.slice(fence?.[0].length ?? 3, -3);
+          return `<div class="md-code-block"><div class="md-code-toolbar"><span>${escapeHtml(fence?.[1] || '代码')}</span><button type="button" class="md-copy-code btn-ghost control-compact" aria-label="复制代码">复制</button></div><pre><code>${escapeHtml(inner)}</code></pre></div>`;
         }
         const escaped = escapeHtml(part);
         const lines = escaped.split(/\r?\n/);
@@ -402,6 +411,11 @@
       showToast('复制失败，请手动选中复制');
     }
   }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('.md-copy-code');
+    if (button) copyText(button.closest('.md-code-block').querySelector('code').textContent, '代码已复制');
+  });
 
   /* =========================================================================
      21st.dev Segmented Tabs Fluid Indicator (#26923)
@@ -1134,9 +1148,9 @@
     const toolbar = `
       <div class="diff-toolbar">
         <span class="mono-xs">${files.length} 个文件 · <span class="diff-cnt-add">+${totalAdd}</span> / <span class="diff-cnt-del">-${totalDel}</span></span>
-        <div class="diff-mode-toggle">
-          <button type="button" data-diff-mode="unified" class="${mode === 'unified' ? 'active' : ''}">Unified</button>
-          <button type="button" data-diff-mode="split" class="${mode === 'split' ? 'active' : ''}">Split</button>
+        <div class="diff-mode-toggle segment-control" role="group" aria-label="差异视图">
+          <button type="button" data-diff-mode="unified" aria-pressed="${mode === 'unified'}" class="segment-item control-compact ${mode === 'unified' ? 'active' : ''}">Unified</button>
+          <button type="button" data-diff-mode="split" aria-pressed="${mode === 'split'}" class="segment-item control-compact ${mode === 'split' ? 'active' : ''}">Split</button>
         </div>
       </div>`;
 
@@ -1182,8 +1196,8 @@
 
         return `
           <div class="diff-file-card">
-            <button type="button" class="diff-file-head" data-toggle-file="${escapeHtml(file.path)}">
-              <span class="diff-file-name">${collapsed ? '[+]' : '[-]'} ${escapeHtml(file.path)}</span>
+            <button type="button" class="diff-file-head" data-toggle-file="${escapeHtml(file.path)}" aria-expanded="${!collapsed}">
+              <span class="diff-file-name"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> ${escapeHtml(file.path)}</span>
               <span class="diff-counts"><span class="diff-cnt-add">+${file.additions}</span><span class="diff-cnt-del">-${file.deletions}</span></span>
             </button>
             ${collapsed ? '' : `<div class="diff-file-body">${bodyHtml}</div>`}
@@ -1406,16 +1420,18 @@
             const timeShort = new Date(r.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
             const cleanTitle = stripPreferenceTag(r.title) || '新协同会话';
             return `
-              <div class="thread-row ${active ? 'active' : ''}" data-thread-id="${escapeHtml(r.id)}" title="${escapeHtml(cleanTitle)}">
+              <div class="thread-row ${active ? 'active' : ''}" data-thread-id="${escapeHtml(r.id)}">
+                <button type="button" class="thread-open" aria-label="${escapeHtml(cleanTitle)}"${active ? ' aria-current="true"' : ''}></button>
+                <span class="control-tooltip" role="tooltip">${escapeHtml(cleanTitle)}</span>
                 <span class="thread-dot ${escapeHtml(r.status)}"></span>
                 <div class="thread-info sidebar-label">
-                  <span class="thread-title">${escapeHtml(cleanTitle)}</span>
-                  <span class="thread-sub">${escapeHtml(MODE_LABELS[r.mode] || r.mode)} · ${timeShort}</span>
+                  <span class="thread-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</span>
+                  <span class="thread-sub">${escapeHtml(MODE_LABELS[r.mode] || r.mode)} · <time class="mono">${timeShort}</time></span>
                 </div>
                 <div class="thread-actions sidebar-label">
-                  <button type="button" class="thread-act-btn ${r.pinned ? 'pinned' : ''}" data-act="pin" data-id="${escapeHtml(r.id)}" title="${r.pinned ? '取消置顶' : '置顶'}">P</button>
-                  <button type="button" class="thread-act-btn" data-act="rename" data-id="${escapeHtml(r.id)}" title="重命名">R</button>
-                  <button type="button" class="thread-act-btn" data-act="delete" data-id="${escapeHtml(r.id)}" title="删除">×</button>
+                  <button type="button" class="thread-act-btn ${r.pinned ? 'pinned' : ''}" data-act="pin" data-id="${escapeHtml(r.id)}" aria-pressed="${!!r.pinned}" title="${r.pinned ? '取消置顶' : '置顶'}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m7 3 6 6-2 0-2 2-1.5-.5L4 14l-.8-.8 3.5-3.5L6 8l2-3z"/></svg></button>
+                  <button type="button" class="thread-act-btn" data-act="rename" data-id="${escapeHtml(r.id)}" title="重命名"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 3.5-.8 6.7-6.7-2.7-2.7-6.7 6.7zM9 4.5l2.5 2.5"/></svg></button>
+                  <button type="button" class="thread-act-btn" data-act="delete" data-id="${escapeHtml(r.id)}" title="删除"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.8 9h6.4l.8-9"/></svg></button>
                 </div>
               </div>`;
           })
@@ -1518,7 +1534,7 @@
     el('threadMessages').innerHTML = '';
     el('topbarTitle').textContent = '新协同会话';
     el('topbarMeta').textContent = '本地多模型协同工作台';
-    el('btnCancelRun').classList.add('hidden');
+    el('composerRunControls').classList.add('hidden');
     el('sendCtaGroup').classList.remove('hidden');
     el('composerShell').classList.remove('is-streaming');
     syncLiveSteerUi(null);
@@ -1590,16 +1606,10 @@
         }
       }
       const cancelOrb = el('cancelRunOrb');
-      const cancelBtn = el('btnCancelRun');
       const cancelLbl = el('cancelRunLabel');
       if (cancelOrb) {
         window.ConduitOrbs.applyAiOrbState(cancelOrb, aiState, { settleMs: 0, forcePaused: paused });
-        if (cancelBtn) {
-          cancelBtn.dataset.aiState = aiState;
-          cancelBtn.dataset.aiTone = v.tone;
-          cancelBtn.title = `${label} (${aiState}) · 点击立即停止当前协同`;
-        }
-        if (cancelLbl) cancelLbl.textContent = label;
+        if (cancelLbl && cancelLbl.textContent !== label) cancelLbl.textContent = label;
       }
       // Keep anchored Composer Orb Popover synced whenever visible
       const pop = el('composerOrbPopover');
@@ -2238,17 +2248,25 @@
       </div>`;
   }
 
+  // Turns that appear while a run is open get a one-shot entrance; re-renders and thread switches do not replay it.
+  const seenTurnKeys = new Set();
+  let lastTurnRunId = null;
+
   function renderChatMessagesHtml(run, messages) {
     const htmlParts = [];
+    const animateNew = lastTurnRunId === run.id;
+    lastTurnRunId = run.id;
     (messages || []).forEach((msg, idx) => {
       const msgKey = msg.id || `${run.id}:msg:${idx}`;
+      const enterCls = animateNew && !seenTurnKeys.has(msgKey) ? ' turn-enter' : '';
+      seenTurnKeys.add(msgKey);
       const ts = new Date(msg.createdAt || run.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
       if (msg.role === 'user') {
         const steerTag = msg.steered
           ? `<span class="steer-msg-tag mono-xs">${msg.steerReason === 'next-step' ? '运行中改目标 · 下步生效' : '中途打断 · 新目标'}</span>`
           : '';
         htmlParts.push(`
-          <div class="msg-user-wrap">
+          <div class="msg-user-wrap${enterCls}">
             <div class="msg-user-bubble">
               <div class="msg-user-text">${escapeHtml(stripPreferenceTag(msg.content))}</div>
               <div class="msg-user-meta">
@@ -2301,7 +2319,7 @@
       const canContinueInterrupted = !isStreamingMsg && !canResumeCodex && (msg.status === 'interrupted' || msg.status === 'cancelled');
 
       htmlParts.push(`
-        <article class="agent-turn chat-turn ${isStreamingMsg ? 'is-streaming' : ''}">
+        <article class="agent-turn chat-turn ${isStreamingMsg ? 'is-streaming' : ''}${enterCls}">
           <header class="agent-turn-head">
             <div class="agent-identity">
               <span class="agent-avatar ${avatarCls} ${isStreamingMsg ? 'is-orb' : ''}">${isStreamingMsg ? '<svg class="thinking-orb" width="16" height="16" viewBox="0 0 18 18" data-orb-family="ai" data-orb-state="ai-solving" data-orb-variant="ai" data-orb-size="16" aria-hidden="true"></svg>' : escapeHtml(glyph)}</span>
@@ -2338,7 +2356,7 @@
     const prevScrollTop = vp ? vp.scrollTop : 0;
 
     const isActive = run.status === 'running' || run.status === 'awaiting_approval';
-    el('btnCancelRun').classList.toggle('hidden', !isActive);
+    el('composerRunControls').classList.toggle('hidden', !isActive);
     el('sendCtaGroup').classList.toggle('hidden', isActive);
     el('composerShell').classList.toggle('is-streaming', run.status === 'running');
     syncLiveSteerUi(run);
@@ -2463,7 +2481,7 @@
             <input type="text" id="inlineGateFeedback" class="text-input" placeholder="如方向有偏，填写打回意见让 Gemini 重规划..." />
             <button type="button" class="btn-secondary-sm" id="btnInlineReplan">打回重规划</button>
             <button type="button" class="btn-danger-sm" id="btnInlineAbort">中止</button>
-            <button type="button" class="btn-primary-sm" id="btnInlineApprove">拍板放行 · 派发 Codex</button>
+            <button type="button" class="btn-primary" id="btnInlineApprove">拍板放行 · 派发 Codex</button>
           </div>
         </section>`);
     }
@@ -3519,10 +3537,16 @@
       } else {
         box.innerHTML = events
           .slice(-150)
-          .map((e) => {
+          .map((e, index, visibleEvents) => {
             const t = e.ts ? new Date(e.ts).toTimeString().slice(0, 8) : '--:--:--';
             const msg = e.text || e.command || e.status || e.kind || '';
-            return `<div class="event-row"><span class="event-time">${t}</span><span class="event-src">${escapeHtml(e.source || 'sys')}</span><span class="event-msg">${escapeHtml(msg)}</span></div>`;
+            const line = events.length - visibleEvents.length + index + 1;
+            return `<div class="event-row" data-kind="${escapeHtml(e.kind)}" data-status="${escapeHtml(e.status)}">
+              <span class="event-number" aria-hidden="true">${line}</span>
+              <span class="event-time">${t}</span>
+              <span class="event-src">${escapeHtml(e.source || 'sys')}</span>
+              <span class="event-msg">${escapeHtml(msg)}</span>
+            </div>`;
           })
           .join('');
       }
@@ -4358,7 +4382,7 @@
 
     menu.innerHTML = `
       <div class="picker-menu-top">
-        <input type="text" class="picker-search" id="inputGeminiSearch" placeholder="搜索本机 Gemini 或外部 Agent / API..." value="${escapeHtml(appState.geminiSearch)}" autocomplete="off" />
+        <input type="text" class="picker-search text-input" id="inputGeminiSearch" placeholder="搜索本机 Gemini 或外部 Agent / API..." value="${escapeHtml(appState.geminiSearch)}" autocomplete="off" />
         <button type="button" class="link-btn" id="btnPickerRefreshGemini">刷新</button>
       </div>
       <div class="picker-list-body">${listHtml}</div>
@@ -4436,7 +4460,7 @@
       <div class="picker-group-label">CODEX EXECUTION MODEL · 施工引擎</div>
       ${optsHtml}
       <div class="picker-custom-row">
-        <input type="text" class="picker-search mono" id="inputCustomCodex" placeholder="自定义模型名，如 gpt-5.4" autocomplete="off" />
+        <input type="text" class="picker-search mono text-input" id="inputCustomCodex" placeholder="自定义模型名，如 gpt-5.4" autocomplete="off" />
         <button type="button" class="btn-primary-sm" id="btnApplyCustomCodex">应用</button>
       </div>`;
 
@@ -5117,8 +5141,8 @@
     }
   }
 
-  function formatSourceLabel(src, activeAgent) {
-    if (src === 'codex') return activeAgent ? 'CODEX 活跃' : 'CODEX';
+  function formatSourceLabel(src) {
+    if (src === 'codex') return 'CODEX';
     if (src === 'claude') return 'CLAUDE';
     if (src === 'gemini') return 'GEMINI';
     if (src === 'tenon') return 'TENON';
@@ -5202,7 +5226,8 @@
       const srcHtml = displaySources
         .map((src) => {
           const isLive = Boolean(w.activeAgent && src === 'codex');
-          return `<span class="ws-src-tag${isLive ? ' is-live' : ''}">${escapeHtml(formatSourceLabel(src, isLive))}</span>`;
+          const activity = isLive ? '<span class="ws-live-status"><span class="status-dot running" aria-hidden="true"></span>活跃</span>' : '';
+          return `<span class="ws-src-tag${isLive ? ' is-live' : ''}">${escapeHtml(formatSourceLabel(src))}${activity}</span>`;
         })
         .join('');
 
@@ -5306,7 +5331,7 @@
     el('wsCreatePanel')?.classList.toggle('hidden', !isCreate);
     el('btnRescanWs')?.classList.toggle('hidden', isCreate);
     const toggleBtn = el('btnToggleNewWs');
-    if (toggleBtn) toggleBtn.textContent = isCreate ? '返回列表' : '+ 新建工程';
+    if (toggleBtn) toggleBtn.textContent = isCreate ? '返回列表' : '新建工程';
     const titleEl = el('wsPopoverTitle');
     if (titleEl) titleEl.textContent = isCreate ? 'WORKSPACE · 新建本地工程' : 'WORKSPACE · AGENT 自动探测';
 
@@ -6310,6 +6335,11 @@
     });
     el('tweakHatch').addEventListener('change', (e) => {
       appState.tweaks.hatch = e.target.checked;
+      applyTweaks();
+      saveTweaks();
+    });
+    el('tweakGlass').addEventListener('change', (e) => {
+      appState.tweaks.glass = e.target.checked;
       applyTweaks();
       saveTweaks();
     });

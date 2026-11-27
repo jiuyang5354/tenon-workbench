@@ -352,7 +352,7 @@
       body.innerHTML = `
         <div class="mm-wrap" data-slot="memory-manager">
           <div class="mm-top-bar">
-            <input type="text" class="text-input mm-search" value="${escapeHtml(memSearch)}" placeholder="搜索跨会话记忆..." autocomplete="off" />
+            <input type="text" class="text-input mm-search" aria-label="搜索跨会话记忆" value="${escapeHtml(memSearch)}" placeholder="搜索跨会话记忆..." autocomplete="off" />
             <div class="mm-capacity" aria-label="记忆容量"></div>
           </div>
 
@@ -361,8 +361,8 @@
           <div class="mm-list is-fullpage"></div>
 
           <form class="mm-add-form">
-            <input type="text" class="text-input mm-add-topic mono" placeholder="分类（如 工程偏好）" value="工程偏好" />
-            <input type="text" class="text-input mm-add-text" placeholder="新增一条助手应记住的跨会话偏好..." autocomplete="off" />
+            <input type="text" class="text-input mm-add-topic" aria-label="记忆分类" placeholder="分类（如 工程偏好）" value="工程偏好" />
+            <input type="text" class="text-input mm-add-text" aria-label="记忆内容" placeholder="新增一条助手应记住的跨会话偏好..." autocomplete="off" />
             <button type="submit" class="btn-primary-sm">记住</button>
           </form>
         </div>`;
@@ -805,10 +805,10 @@
                         <span class="mono-xs">${escapeHtml(testDetail)}</span>
                       </div>
                       <div class="ph-card-actions">
-                        <button type="button" class="btn-secondary-sm" data-ph-test="${escapeHtml(p.id)}" ${isTesting ? 'disabled' : ''}>${isTesting ? '探测中...' : '测试连接'}</button>
-                        ${p.enabled ? `<button type="button" class="btn-secondary-sm" data-ph-use="${escapeHtml(p.id)}">立即对话</button>` : ''}
-                        <button type="button" class="link-btn" data-ph-edit="${escapeHtml(p.id)}">编辑</button>
-                        <button type="button" class="link-btn mm-del-btn" data-ph-del="${escapeHtml(p.id)}">删除</button>
+                        <button type="button" class="btn-secondary control-compact" data-ph-test="${escapeHtml(p.id)}" ${isTesting ? 'disabled' : ''}>${isTesting ? '探测中...' : '测试连接'}</button>
+                        ${p.enabled ? `<button type="button" class="btn-secondary control-compact" data-ph-use="${escapeHtml(p.id)}">立即对话</button>` : ''}
+                        <button type="button" class="btn-ghost control-compact" data-ph-edit="${escapeHtml(p.id)}">编辑</button>
+                        <button type="button" class="btn-ghost control-compact mm-del-btn" data-ph-del="${escapeHtml(p.id)}">删除</button>
                       </div>
                     </div>
                   </article>`;

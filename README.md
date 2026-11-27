@@ -10,6 +10,8 @@
 
 ## 核心特性
 
+桌面欢迎页的榫卯模型使用随应用分发的 three.js r187（MIT，见 `public/vendor/three/`），可离线渲染。
+
 * **零第三方 npm 依赖，秒级冷启动**：纯 Node.js 原生 HTTP + SSE 实时流式推送，开箱即用。
 * **100% 合规官方 CLI 封装**：只调用本机官方 `agy --print --output-format stream-json` 与 `codex exec --json`，不触碰私有接口，绝不开放无沙箱全权限模式（强制 `workspace-write` / `read-only`）。
 * **五种实战协同模式**：
