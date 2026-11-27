@@ -30,6 +30,11 @@
   <script type="module" src="/welcome-joint.js"></script>
 </head>
 <body>
+  <div class="app-ambient" aria-hidden="true" hidden>
+    <svg class="ambient-beam" viewBox="24 24 208 130"><path d="M 46 24 H 210 A 22 22 0 0 1 232 46 V 76 H 154 V 154 H 102 V 76 H 24 V 46 A 22 22 0 0 1 46 24 Z" /></svg>
+    <svg class="ambient-elbow" viewBox="24 102 208 130"><path d="M 24 102 H 76 V 180 H 232 V 210 A 22 22 0 0 1 210 232 H 46 A 22 22 0 0 1 24 210 Z" /></svg>
+    <svg class="ambient-key" viewBox="180 102 52 52"><rect x="180" y="102" width="52" height="52" rx="6" /></svg>
+  </div>
   <div class="app-shell" id="appShell">
     <!-- Mobile backdrop for drawers -->
     <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
@@ -567,7 +572,14 @@
                     <label class="check-item"><input type="checkbox" class="control-check" id="tweakCrosshairs" /><span>折角护框</span></label>
                     <label class="check-item"><input type="checkbox" class="control-check" id="tweakHatch" /><span>斜线底纹</span></label>
                     <label class="check-item"><input type="checkbox" class="control-check" id="tweakMotion" checked /><span>动态脉动</span></label>
-                    <label class="check-item"><input type="checkbox" class="control-check" id="tweakGlass" checked /><span>液态玻璃</span></label>
+                    <div class="check-item">
+                      <span id="glassLabel">液态玻璃</span>
+                      <div class="tweak-pills settings-pills segment-control" data-tweak="glass" role="group" aria-labelledby="glassLabel">
+                        <button type="button" class="segment-item" data-val="off">关</button>
+                        <button type="button" class="segment-item" data-val="float">浮层</button>
+                        <button type="button" class="segment-item" data-val="full">全面</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

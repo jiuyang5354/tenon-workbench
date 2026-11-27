@@ -60,7 +60,7 @@
     waveAmplitude: 55,
     crosshairs: false,
     hatch: false,
-    glass: true,
+    glass: 'full',
     motion: true,
   };
 
@@ -144,17 +144,35 @@
   function loadTweaks() {
     try {
       const saved = JSON.parse(localStorage.getItem('conduit_tweaks_v7') || 'null');
-      return saved ? { ...DEFAULT_TWEAKS, ...saved } : { ...DEFAULT_TWEAKS };
+      const tweaks = { ...DEFAULT_TWEAKS, ...saved };
+      if (tweaks.glass === false) tweaks.glass = 'off';
+      if (!['off', 'float', 'full'].includes(tweaks.glass)) tweaks.glass = 'full';
+      if (saved?.glass !== undefined && saved.glass !== tweaks.glass) saveTweaks(tweaks);
+      return tweaks;
     } catch {
       return { ...DEFAULT_TWEAKS };
     }
   }
 
-  function saveTweaks() {
+  function saveTweaks(tweaks = appState.tweaks) {
     try {
-      localStorage.setItem('conduit_tweaks_v7', JSON.stringify(appState.tweaks));
+      localStorage.setItem('conduit_tweaks_v7', JSON.stringify(tweaks));
     } catch {
       // Ignore
+    }
+  }
+
+  function syncComposerOverlap() {
+    const vp = el('conversationViewport');
+    const dock = document.querySelector('.composer-dock');
+    if (document.documentElement.dataset.glass !== 'full') {
+      vp.style.removeProperty('--composer-overlap');
+      return;
+    }
+    const pinned = appState.stickyBottom;
+    vp.style.setProperty('--composer-overlap', dock.getBoundingClientRect().height + 'px');
+    if (pinned && vp.clientHeight && getComputedStyle(dock).position === 'absolute') {
+      vp.scrollTop = vp.scrollHeight;
     }
   }
 
@@ -168,7 +186,10 @@
     root.dataset.canvasScale = String(t.canvasScale || '2');
     root.dataset.canvasGrid = String(t.canvasGrid || 'dots');
     root.dataset.crosshairs = t.crosshairs ? 'on' : 'off';
-    root.dataset.glass = t.glass ? 'on' : 'off';
+    if (root.dataset.glass !== t.glass) {
+      root.dataset.glass = t.glass;
+      syncComposerOverlap();
+    }
     root.dataset.hatch = t.hatch ? 'on' : 'off';
     root.dataset.motion = t.motion ? 'on' : 'off';
     root.style.setProperty('--base-font-size', `${t.fontSize}px`);
@@ -198,14 +219,15 @@
     el('tweakWaveRange').value = String(t.waveAmplitude);
     el('tweakWaveVal').textContent = `${t.waveAmplitude}%`;
     el('tweakCrosshairs').checked = Boolean(t.crosshairs);
-    el('tweakGlass').checked = Boolean(t.glass);
     el('tweakHatch').checked = Boolean(t.hatch);
     el('tweakMotion').checked = Boolean(t.motion);
 
     document.querySelectorAll('.tweak-pills').forEach((group) => {
       const key = group.dataset.tweak;
       group.querySelectorAll('button').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.val === String(t[key]));
+        const selected = btn.dataset.val === String(t[key]);
+        btn.classList.toggle('active', selected);
+        if (key === 'glass') btn.setAttribute('aria-pressed', String(selected));
       });
     });
 
@@ -5911,6 +5933,7 @@
 
     // Conversation sticky bottom detector (21st.dev Conversation #46450)
     const vp = el('conversationViewport');
+    new ResizeObserver(syncComposerOverlap).observe(document.querySelector('.composer-dock'));
     vp.addEventListener('scroll', () => {
       const distFromBottom = vp.scrollHeight - vp.scrollTop - vp.clientHeight;
       appState.stickyBottom = distFromBottom < 48;
@@ -6335,11 +6358,6 @@
     });
     el('tweakHatch').addEventListener('change', (e) => {
       appState.tweaks.hatch = e.target.checked;
-      applyTweaks();
-      saveTweaks();
-    });
-    el('tweakGlass').addEventListener('change', (e) => {
-      appState.tweaks.glass = e.target.checked;
       applyTweaks();
       saveTweaks();
     });

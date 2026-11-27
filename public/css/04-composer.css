@@ -637,6 +637,29 @@
   container-name: composer;
 }
 
+@container composer (max-width: 1000px) {
+  html[data-glass="full"] #cancelRunLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container composer (max-width: 880px) {
+  html[data-glass="full"] .composer-bar:has(.composer-run-controls:not(.hidden)) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  html[data-glass="full"] .composer-bar-right:has(.composer-run-controls:not(.hidden)) {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 @container composer (max-width: 680px) {
   .composer-bar {
     flex-wrap: wrap;

@@ -11,7 +11,7 @@
 - **Calm Architectural Studio, Not Admin Dashboard**: Replace harsh `#000000` + electric `#1B66FF` neon glows with cool-mineral alabaster drafting surfaces, pure white borderless cards, hairline divisions, and massive negative space.
 - **Zero Box-Inside-Box Clutter**: Strip redundant outer borders on inner buttons, compress 18+ canvas pills into two quiet unified strips and a single preset selector, and keep card interiors typographically open.
 - **External Node Labeling (Figma Weave Signature)**: Node taxonomy and status sit as crisp `10px` micro-uppercase captions *outside and above* the pure white card body rather than bloated colored pills inside the card header.
-- 液态玻璃只用于浮层（规则见 §3 Glass），内容层保持实底；禁止折射、彩虹高光、外发光。
+- 液态玻璃依外观档位覆盖浮层和框架（规则见 §3 Glass），用户气泡和输入控件保持实底；禁止折射、彩虹高光、外发光。
 
 ---
 
@@ -62,11 +62,13 @@
 
 ### Glass
 
-- 只在下方有内容经过的浮层使用轻档磨砂：输入框上方的选择器、斜杠与 @ 面板、护栏与圆球弹窗、工作区弹窗、命令面板、toast，以及画布上的浮动工具条、任务输入条、提示条、菜单和小地图。
-- 消息、代码块、Diff、设置行、侧栏和节点卡片保持实底。顶栏与对话输入框位于滚动视口之外，保留原底色。模态遮罩沿用半透明纯色。
-- 白昼底色为 `rgba(255,255,255,0.66)`，石膏纸为 `rgba(248,247,244,0.68)`，暗房为 `rgba(35,37,40,0.70)`。背景统一使用 `blur(18px) saturate(170%)` 和 WebKit 前缀。某个组件透出明显灰块时，只将该组件底色的不透明度提高 0.04。
-- 保留原有 1px 外边框和控件几何。阴影使用 `--shadow-float`，叠加 `inset 0 0 0 1px` 亮边和 `inset 0 1px 0` 顶边高光。浅色主题分别用 75% 白和 95% 白，暗房分别用 10% 白和 14% 白。
-- 设置 → 外观与画布清晰度 → 装饰与动效中的「液态玻璃」默认开启，按现有外观偏好持久化。关闭、系统要求减少透明度或浏览器不支持背景模糊时，沿用组件原有实底样式。
+- 「液态玻璃」分为关、浮层、全面三档，默认全面，随外观偏好保存。旧版开启映射到全面，关闭仍为关。系统要求减少透明度或浏览器不支持背景模糊时，所有档位使用原有实底布局。
+- 浮层使用原有磨砂效果，覆盖对话选择器、斜杠与 @ 面板、护栏与圆球弹窗、工作区弹窗、命令面板、toast，以及画布的浮动工具条、输入条、提示条、菜单和小地图。
+- 基础填充为白昼 `rgb(255 255 255 / .66)`、石膏纸 `rgb(248 247 244 / .68)`、暗房 `rgb(35 37 40 / .70)`，背景使用 `blur(18px) saturate(170%)`。保留原有外框和圆角，内缘和顶边分别叠加 75% 和 95% 白（暗房 10% 和 14% 白），外阴影为 `--shadow-float`。
+- 全面档增加固定环境层。24px 细格和 120px 主格分别取 `--grid-minor` 和 `--grid-major`。上横梁、下 L 梁和楔石取自标准标志，分别位于左上、右下、中右，宽 0.6–0.85 倍视口高度，旋转不超过 8°。统一填充 `--ink-primary`，白昼与石膏纸 7%，暗房 5%，模糊 48px。构件静止且不接收交互。
+- 全面档中，侧栏（含抽屉）填充增加 0.06。侧栏与审查面板的模糊均为 16px（画布拖动性能测试后调整）。顶栏、对话输入框外壳、审查与 Diff 面板底板采用基础填充。欢迎入口、设置卡片和导航、审查结论卡及运行队列行增加 0.04。画布节点增加 0.08，分组框使用基础填充，画布原有点阵与网格保留。
+- 欢迎页保留原布局。进入对话后，消息从顶栏与输入框后经过。顶端留出顶栏高度，底端留出输入框实际高度加 16px，跳至最新按钮位于输入框上方。
+- 全面档的 Agent 回复正文直接排在制图网格上。用户气泡、思考链折叠框、Markdown 表格、代码块、Diff 代码行、事件终端、全部输入框和文本框（含节点提示词）、复选框、开关和黄绿主按钮保持实底。模态遮罩沿用原样。禁用折射、彩虹高光和外发光。
 
 ### Motion
 - **3D welcome joint**. The mark fades in over the first 160ms as the two 26u-deep beams settle over 600ms. From 450–770ms the beveled key seats flush with the beams. Daylight surfaces use a 5u obsidian rim around its chartreuse face. The canvas sits above the cards at the right edge of the heading. Pointer movement tilts the assembly up to 8° horizontally and 5° vertically. Reduced motion shows the locked pose. The renderer rests between interactions.
@@ -80,7 +82,7 @@
 ## 4. Hard Ban List (Anti-AI-Slop Enforcement)
 - NO `Inter`, `Roboto`, `Arial`, `Fraunces`, or raw `system-ui`.
 - NO `#000000` + electric `#1B66FF` cobalt neon or purple gradients.
-- 液态玻璃只用于浮层（规则见 §3 Glass），内容层保持实底；禁止折射、彩虹高光、外发光。
+- 液态玻璃依外观档位覆盖浮层和框架（规则见 §3 Glass），用户气泡和输入控件保持实底；禁止折射、彩虹高光、外发光。
 - NO rainbow liquid-metal rings active by default (`data-metal="off"`).
 - NO serif headline with one word in italic; NO four stat cards in a row.
 - NO AI buzzwords (`unlock`, `seamless`, `built for the future of`).
