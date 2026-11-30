@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import os from 'node:os';
@@ -24,9 +25,19 @@ import {
   createWorkspaceProject,
 } from './lib/workspace.mjs';
 import { RunStore } from './lib/store.mjs';
-import { WorkflowStore } from './lib/workflows.mjs';
+import { WorkflowStore, validateExecutableGraph } from './lib/workflows.mjs';
 import { Orchestrator, ValidationError, parseProviderRef } from './lib/orchestrator.mjs';
 import { runAgy, runCodex } from './lib/runners.mjs';
+import {
+  inspectRunDeliveryStatus,
+  commitRunDeliverable,
+  pushRunDeliverable,
+  createOrFindDraftPr,
+  createRecoveryWorktree,
+  unpinRunSnapshotRefs,
+} from './lib/git-delivery.mjs';
+import { buildPortableHandoff } from './lib/handoff.mjs';
+import { discoverRepoRules, resolveSelectedRepoRulesForPrompt } from './lib/repo-rules.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,6 +57,105 @@ const SCRIPTS_DIR = path.join(__dirname, 'scripts');
 const UNPACKED_SCRIPTS_DIR = path.join(UNPACKED_ROOT, 'scripts');
 
 const VALID_GATE_ACTIONS = new Set(['approve', 'replan', 'override', 'abort', 'cancel']);
+
+const INDEX_CSP_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https: http:",
+  "media-src 'self' data: blob: https: http:",
+  "frame-src 'self' http: https: data: blob:",
+  "worker-src 'self' blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+export function isLoopbackHostname(hostname = '') {
+  const h = String(hostname || '').trim().toLowerCase();
+  return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1';
+}
+
+export function isLoopbackRemoteAddress(remoteAddress = '') {
+  const addr = String(remoteAddress || '').trim().toLowerCase();
+  if (!addr) return false;
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+export function assertLoopbackBindHost(host = '') {
+  const clean = String(host || '').trim();
+  if (!isLoopbackHostname(clean)) {
+    const err = new ValidationError(
+      `安全拦截：拒绝监听非回环地址 HOST="${clean}"，TENON 仅允许绑定本机回环地址 (127.0.0.1 / ::1 / localhost)`
+    );
+    err.code = 'non_loopback_host';
+    throw err;
+  }
+  return clean;
+}
+
+function extractHostPort(rawHost = '', defaultPort = '80') {
+  const clean = String(rawHost || '').trim();
+  if (!clean || clean === '::1') return defaultPort;
+  try {
+    return new URL(`http://${clean}`).port || defaultPort;
+  } catch {
+    return defaultPort;
+  }
+}
+
+function verifyLocalHostHeader(req) {
+  const rawHost = String(req.headers.host || '').trim();
+  if (!rawHost) {
+    const err = new ValidationError('拒绝缺少 Host 请求头的访问');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (/[@/\\?#\s]/.test(rawHost)) {
+    const err = new ValidationError('非法 Host 请求头');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (rawHost === '::1') return;
+  let parsed;
+  try {
+    parsed = new URL(`http://${rawHost}`);
+  } catch {
+    const err = new ValidationError('非法 Host 请求头');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (parsed.username || parsed.password || !isLoopbackHostname(parsed.hostname)) {
+    const err = new ValidationError('拒绝非本机回环 Host 请求 (DNS Rebinding 防护)');
+    err.statusCode = 403;
+    throw err;
+  }
+}
+
+function parseCookies(cookieHeader = '') {
+  const out = {};
+  if (!cookieHeader) return out;
+  for (const part of String(cookieHeader).split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k) out[k] = v;
+  }
+  return out;
+}
+
+function safeEqualToken(candidate = '', expected = '') {
+  const a = String(candidate || '').trim();
+  const b = String(expected || '').trim();
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 function normalizeFsPath(p) {
   const resolved = path.resolve(String(p || ''));
@@ -230,22 +340,16 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-/**
- * Guards state-mutating POST/PATCH/DELETE endpoints against cross-site browser CSRF requests.
- */
-function verifyLocalPostSecurity(req) {
+function verifyCrossSiteApiGuard(req) {
   const origin = req.headers.origin;
   if (origin) {
     try {
       const parsed = new URL(origin);
       const isHttpScheme = parsed.protocol === 'http:' || parsed.protocol === 'https:';
-      const isLocal =
-        parsed.hostname === '127.0.0.1' ||
-        parsed.hostname === 'localhost' ||
-        parsed.hostname === '[::1]' ||
-        parsed.hostname === '::1';
-      if (!isHttpScheme || !isLocal) {
-        const err = new ValidationError('拒绝跨站来源请求 (Origin mismatch)');
+      const originPort = parsed.port || (parsed.protocol === 'https:' ? '443' : '80');
+      const reqPort = extractHostPort(req.headers.host, '80');
+      if (!isHttpScheme || !isLoopbackHostname(parsed.hostname) || originPort !== reqPort) {
+        const err = new ValidationError('拒绝跨站或跨端口来源请求 (Origin mismatch)');
         err.statusCode = 403;
         throw err;
       }
@@ -263,6 +367,13 @@ function verifyLocalPostSecurity(req) {
     err.statusCode = 403;
     throw err;
   }
+}
+
+/**
+ * Guards state-mutating POST/PATCH/DELETE endpoints against cross-site browser CSRF requests.
+ */
+function verifyLocalPostSecurity(req) {
+  verifyCrossSiteApiGuard(req);
 
   const ct = String(req.headers['content-type'] || '').toLowerCase();
   const hasBody =
@@ -312,7 +423,7 @@ async function readJsonBody(req, maxBytes = 1024 * 1024) {
   });
 }
 
-async function serveStatic(res, reqPath) {
+async function serveStatic(res, reqPath, { sessionToken = '', reqHost = '', remoteAddress = '' } = {}) {
   if (String(reqPath || '').includes('\0')) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Bad Request');
@@ -328,6 +439,32 @@ async function serveStatic(res, reqPath) {
   try {
     const content = await fs.readFile(resolved);
     const ext = path.extname(resolved).toLowerCase();
+    const isHtmlEntry = path.basename(resolved).toLowerCase() === 'index.html';
+    if (isHtmlEntry) {
+      let html = content.toString('utf8');
+      const allowTokenIssue = Boolean(sessionToken && isLoopbackRemoteAddress(remoteAddress));
+      if (allowTokenIssue) {
+        const metaTag = `<meta name="tenon-session-token" content="${sessionToken}" />`;
+        html = html.replace(
+          /(<meta\s+charset=["']UTF-8["']\s*\/?>)/i,
+          `$1\n  ${metaTag}`
+        );
+      }
+      const headers = {
+        'Content-Type': MIME_TYPES[ext] || 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': INDEX_CSP_POLICY,
+      };
+      if (allowTokenIssue) {
+        const cookieName = `tenon_sid_${extractHostPort(reqHost, '80')}`;
+        headers['Set-Cookie'] = `${cookieName}=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`;
+      }
+      res.writeHead(200, headers);
+      res.end(html, 'utf8');
+      return;
+    }
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       'Cache-Control': 'no-store',
@@ -354,13 +491,26 @@ async function readFirstExistingText(candidates = []) {
 
 export async function createWorkbenchServer(options = {}) {
   const dataDir = options.dataDir || DATA_DIR;
+  const sessionToken = String(options.sessionToken || crypto.randomBytes(32).toString('hex'));
+  const requireSessionToken = Boolean(options.requireSessionToken);
   const writableTemplatesDir =
     options.templatesDir || (IS_PACKAGED_ASAR ? path.join(dataDir, 'templates') : TEMPLATES_DIR);
   const defaultWorkspaceDir =
     options.defaultWorkspace || (IS_PACKAGED_ASAR ? os.homedir() : path.resolve(__dirname, '..'));
-  const store = new RunStore(dataDir);
+  const store = new RunStore(dataDir, {
+    onEvict: (evictedRun) => {
+      const repoRoot = evictedRun?.delivery?.repoRoot || evictedRun?.workspaceDir;
+      if (repoRoot && evictedRun?.id) {
+        void unpinRunSnapshotRefs(repoRoot, evictedRun.id).catch(() => {});
+      }
+    },
+  });
   await store.init();
-  const providerStore = new ProviderStore(dataDir);
+  const providerStore = new ProviderStore(dataDir, {
+    secretCodec: options.secretCodec || null,
+    disableLocalProbe: Boolean(options.disableLocalProbe),
+    masterKeyPath: options.masterKeyPath,
+  });
   await providerStore.init();
   const workflowStore = new WorkflowStore(dataDir);
   await workflowStore.init();
@@ -376,8 +526,29 @@ export async function createWorkbenchServer(options = {}) {
     onRequestQuit: options.onRequestQuit,
   });
   await updater.init();
-  const orchestrator = new Orchestrator(store, { providerStore });
+  const orchestrator = new Orchestrator(store, {
+    providerStore,
+    maxConcurrentRuns: options.maxConcurrentRuns,
+  });
   const onPickDirectory = typeof options.onPickDirectory === 'function' ? options.onPickDirectory : null;
+  const deliveryLocks = new Map();
+
+  const withRunDeliveryLock = async (runId, fn) => {
+    const prev = deliveryLocks.get(runId) || Promise.resolve();
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const chain = prev.catch(() => {}).then(() => gate);
+    deliveryLocks.set(runId, chain);
+    await prev.catch(() => {});
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (deliveryLocks.get(runId) === chain) {
+        deliveryLocks.delete(runId);
+      }
+    }
+  };
 
   let discoveryCache = { at: 0, data: null };
   let discoveryInFlight = null;
@@ -449,10 +620,35 @@ export async function createWorkbenchServer(options = {}) {
     }
   };
 
+  const verifySessionToken = (req) => {
+    const headerTok = String(req.headers['x-tenon-token'] || '').trim();
+    if (safeEqualToken(headerTok, sessionToken)) return;
+    const cookies = parseCookies(req.headers.cookie || '');
+    const portCookieName = `tenon_sid_${extractHostPort(req.headers.host, '80')}`;
+    const portTok = cookies[portCookieName];
+    if (portTok !== undefined) {
+      if (safeEqualToken(portTok, sessionToken)) return;
+    } else if (safeEqualToken(cookies.tenon_sid || '', sessionToken)) {
+      return;
+    }
+    const err = new ValidationError('未授权或已过期的本地工作台会话令牌');
+    err.statusCode = 401;
+    throw err;
+  };
+
+  let isShuttingDown = false;
+  const beginShutdown = () => {
+    isShuttingDown = true;
+  };
+
   const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
 
     try {
+      if (isShuttingDown) {
+        return sendJson(res, 503, { error: '服务正在关闭，已停止接收新请求', code: 'shutting_down' });
+      }
+      verifyLocalHostHeader(req);
       const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
       let pathname;
       try {
@@ -461,7 +657,17 @@ export async function createWorkbenchServer(options = {}) {
         return sendJson(res, 400, { error: 'URL 路径编码格式错误' });
       }
 
-      if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
+      if (pathname.startsWith('/api/')) {
+        if (req.socket?.remoteAddress && !isLoopbackRemoteAddress(req.socket.remoteAddress)) {
+          return sendJson(res, 403, { error: '拒绝来自非本机回环地址的 API 访问', code: 'non_loopback_peer' });
+        }
+        verifyCrossSiteApiGuard(req);
+        if (requireSessionToken) {
+          verifySessionToken(req);
+        }
+      }
+
+      if (method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE') {
         verifyLocalPostSecurity(req);
       }
 
@@ -487,6 +693,7 @@ export async function createWorkbenchServer(options = {}) {
           capabilities: {
             nativeFolderPicker: Boolean(onPickDirectory),
           },
+          pool: orchestrator.getPoolStatus(),
           workbenchDir: UNPACKED_ROOT,
         });
       }
@@ -513,7 +720,7 @@ export async function createWorkbenchServer(options = {}) {
       if (pathname === '/api/update/download' && method === 'POST') {
         const body = await readJsonBody(req);
         try {
-          const out = await updater.startDownload(body.downloadUrl, body.assetName);
+          const out = await updater.startDownload(body.downloadUrl, body.assetName, body.expectedSha256);
           return sendJson(res, 200, out);
         } catch (err) {
           throw new ValidationError(err.message);
@@ -541,11 +748,23 @@ export async function createWorkbenchServer(options = {}) {
 
       if (pathname === '/api/providers' && method === 'GET') {
         const force = url.searchParams.get('refresh') === '1';
-        const localAgents = await detectLocalAgents(force);
+        const disableLocalProbe =
+          url.searchParams.get('localProbe') === '0' || Boolean(options.disableLocalProbe);
+        const localAgents = await detectLocalAgents(force, { disableLocalProbe });
         return sendJson(res, 200, {
           providers: providerStore.listPublic(),
           localAgents,
           presets: PROVIDER_PRESETS,
+        });
+      }
+
+      if (pathname === '/api/providers/clear-secrets' && method === 'POST') {
+        await readJsonBody(req);
+        const out = await providerStore.clearAllSecrets();
+        return sendJson(res, 200, {
+          ok: true,
+          ...out,
+          providers: providerStore.listPublic(),
         });
       }
 
@@ -571,9 +790,42 @@ export async function createWorkbenchServer(options = {}) {
         if (!prompt) throw new ValidationError('请输入要执行的任务需求');
         const cwd = body.cwd ? path.resolve(String(body.cwd)) : defaultWorkspaceDir;
         const model = String(body.model || provider.defaultModel || '').trim();
+        let systemPrompt = String(body.systemPrompt || '').trim();
+        let injectedRulePaths = [];
+        let ruleInjection = {
+          injectedPaths: [],
+          skippedChanged: [],
+          skippedOverBudget: [],
+          skippedUnpinned: [],
+          skippedWrongWorkspace: [],
+        };
+        if (provider.kind === 'api' && Array.isArray(body.selectedRulePaths) && body.selectedRulePaths.length > 0) {
+          const ruleInj = await resolveSelectedRepoRulesForPrompt(cwd, body.selectedRulePaths, 24_000, {
+            requireShaPin: true,
+            requireWorkspaceBinding: true,
+          }).catch(() => ({
+            injectedPaths: [],
+            skippedChanged: [],
+            skippedOverBudget: [],
+            skippedUnpinned: [],
+            skippedWrongWorkspace: [],
+            promptBlock: '',
+          }));
+          ruleInjection = {
+            injectedPaths: ruleInj.injectedPaths || [],
+            skippedChanged: ruleInj.skippedChanged || [],
+            skippedOverBudget: ruleInj.skippedOverBudget || [],
+            skippedUnpinned: ruleInj.skippedUnpinned || [],
+            skippedWrongWorkspace: ruleInj.skippedWrongWorkspace || [],
+          };
+          if (ruleInj.promptBlock) {
+            injectedRulePaths = ruleInj.injectedPaths;
+            systemPrompt = systemPrompt ? `${systemPrompt}\n\n${ruleInj.promptBlock}` : ruleInj.promptBlock;
+          }
+        }
         const result = await runProvider(provider, {
           prompt,
-          systemPrompt: String(body.systemPrompt || '').trim(),
+          systemPrompt,
           model,
           cwd,
           timeoutMs: Math.min(240_000, Math.max(10_000, Number(body.timeoutMs) || 120_000)),
@@ -584,19 +836,28 @@ export async function createWorkbenchServer(options = {}) {
           providerName: provider.name,
           protocol: provider.protocol,
           model,
+          injectedRulePaths,
+          ruleInjection,
         });
+      }
+
+      if (pathname === '/api/workflows/validate' && method === 'POST') {
+        const body = await readJsonBody(req, 3 * 1024 * 1024);
+        const check = validateExecutableGraph(body.graph || body);
+        return sendJson(res, check.ok ? 200 : 400, check);
       }
 
       if (pathname === '/api/workflows' && method === 'GET') {
         return sendJson(res, 200, workflowStore.getState());
       }
 
-      if (pathname === '/api/workflows/draft' && method === 'POST') {
+      if (pathname === '/api/workflows/draft' && (method === 'PUT' || method === 'POST')) {
         const body = await readJsonBody(req, 3 * 1024 * 1024);
         try {
           const out = await workflowStore.saveDraft(body);
           return sendJson(res, 200, out);
         } catch (err) {
+          if (err?.statusCode) throw err;
           throw new ValidationError(err.message);
         }
       }
@@ -610,6 +871,7 @@ export async function createWorkbenchServer(options = {}) {
             ...workflowStore.getState(),
           });
         } catch (err) {
+          if (err?.statusCode) throw err;
           throw new ValidationError(err.message);
         }
       }
@@ -620,10 +882,13 @@ export async function createWorkbenchServer(options = {}) {
         if (method === 'PATCH') {
           const body = await readJsonBody(req);
           try {
-            const updated = await workflowStore.renameWorkflow(wfId, body.name);
+            const updated = await workflowStore.renameWorkflow(wfId, body.name, {
+              expectedVersion: body.expectedVersion,
+            });
             if (!updated) return sendJson(res, 404, { error: '找不到该已保存的工作流' });
             return sendJson(res, 200, { workflow: updated, ...workflowStore.getState() });
           } catch (err) {
+            if (err?.statusCode) throw err;
             throw new ValidationError(err.message);
           }
         }
@@ -672,9 +937,42 @@ export async function createWorkbenchServer(options = {}) {
             if (!provider) return sendJson(res, 404, { error: '找不到指定的外部 Agent / API 接入配置' });
             if (!provider.enabled) return sendJson(res, 400, { error: `接入「${provider.name}」当前未启用` });
             const model = parsedExt.model || provider.defaultModel || '';
+            let effectiveSys = systemPrompt;
+            let injectedRulePaths = [];
+            let ruleInjection = {
+              injectedPaths: [],
+              skippedChanged: [],
+              skippedOverBudget: [],
+              skippedUnpinned: [],
+              skippedWrongWorkspace: [],
+            };
+            if (provider.kind === 'api' && Array.isArray(body.selectedRulePaths) && body.selectedRulePaths.length > 0) {
+              const ruleInj = await resolveSelectedRepoRulesForPrompt(cwd, body.selectedRulePaths, 24_000, {
+                requireShaPin: true,
+                requireWorkspaceBinding: true,
+              }).catch(() => ({
+                injectedPaths: [],
+                skippedChanged: [],
+                skippedOverBudget: [],
+                skippedUnpinned: [],
+                skippedWrongWorkspace: [],
+                promptBlock: '',
+              }));
+              ruleInjection = {
+                injectedPaths: ruleInj.injectedPaths || [],
+                skippedChanged: ruleInj.skippedChanged || [],
+                skippedOverBudget: ruleInj.skippedOverBudget || [],
+                skippedUnpinned: ruleInj.skippedUnpinned || [],
+                skippedWrongWorkspace: ruleInj.skippedWrongWorkspace || [],
+              };
+              if (ruleInj.promptBlock) {
+                injectedRulePaths = ruleInj.injectedPaths;
+                effectiveSys = effectiveSys ? `${effectiveSys}\n\n${ruleInj.promptBlock}` : ruleInj.promptBlock;
+              }
+            }
             const result = await runProvider(provider, {
               prompt,
-              systemPrompt,
+              systemPrompt: effectiveSys,
               model,
               cwd,
               timeoutMs,
@@ -685,6 +983,8 @@ export async function createWorkbenchServer(options = {}) {
               engine: provider.name,
               protocol: provider.protocol,
               model: model || provider.protocol,
+              injectedRulePaths,
+              ruleInjection,
             });
           }
 
@@ -826,6 +1126,13 @@ export async function createWorkbenchServer(options = {}) {
         return sendJson(res, 200, info);
       }
 
+      if (pathname === '/api/workspace/rules' && method === 'GET') {
+        const dir = url.searchParams.get('dir') || defaultWorkspaceDir;
+        const subdir = url.searchParams.get('subdir') || '';
+        const info = await discoverRepoRules(dir, subdir, { includeText: false });
+        return sendJson(res, info.ok ? 200 : 400, info);
+      }
+
       if (pathname === '/api/workspace/media' && method === 'GET') {
         const dir = url.searchParams.get('dir') || defaultWorkspaceDir;
         const file = url.searchParams.get('file') || '';
@@ -880,7 +1187,9 @@ export async function createWorkbenchServer(options = {}) {
         return;
       }
 
-      const runMatch = pathname.match(/^\/api\/runs\/([^/]+)(?:\/(stream|approve|cancel|diff|message|steer))?$/);
+      const runMatch = pathname.match(
+        /^\/api\/runs\/([^/]+)(?:\/(stream|approve|cancel|diff|message|steer|delivery|deliver|handoff|retry-summary|recover-worktree))?$/
+      );
       if (runMatch) {
         const runId = runMatch[1];
         const sub = runMatch[2] || '';
@@ -905,12 +1214,28 @@ export async function createWorkbenchServer(options = {}) {
         }
 
         if (!sub && method === 'DELETE') {
-          orchestrator.cleanupRun(runId);
-          store.remove(runId);
-          return sendJson(res, 200, { ok: true, id: runId });
+          return await withRunDeliveryLock(runId, async () => {
+            const latestRun = store.get(runId);
+            if (!latestRun) return sendJson(res, 404, { error: '找不到该运行记录' });
+            const cleanupRes = await orchestrator.cleanupRun(runId);
+            if (cleanupRes && cleanupRes.ok === false) {
+              return sendJson(res, 409, {
+                error: `清理任务工作树失败（${cleanupRes.reason || '目录仍被占用'}），已保留运行台账，请关闭占用进程后重试删除`,
+                code: 'cleanup_failed',
+                reason: cleanupRes.reason || 'worktree_cleanup_failed',
+              });
+            }
+            store.remove(runId);
+            return sendJson(res, 200, { ok: true, id: runId });
+          });
         }
 
         if (sub === 'stream' && method === 'GET') {
+          const rawLastEventId = String(
+            req.headers['last-event-id'] ?? url.searchParams.get('lastEventId') ?? ''
+          ).trim();
+          const lastEventId = /^\d+$/.test(rawLastEventId) ? Number.parseInt(rawLastEventId, 10) : 0;
+
           res.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',
             'Cache-Control': 'no-cache, no-transform',
@@ -918,7 +1243,31 @@ export async function createWorkbenchServer(options = {}) {
             'X-Accel-Buffering': 'no',
           });
           if (typeof res.flushHeaders === 'function') res.flushHeaders();
-          res.write(`event: state\ndata: ${JSON.stringify(run)}\n\n`);
+
+          const latestSeq = Number.isInteger(run.eventSeq) ? run.eventSeq : 0;
+          const statePrefix = latestSeq > 0 ? `id: ${latestSeq}\n` : '';
+          res.write(`${statePrefix}event: state\ndata: ${JSON.stringify(run)}\n\n`);
+
+          if (lastEventId > 0 && !res.writableEnded && !res.destroyed) {
+            const replay = store.getReplaySlice(runId, lastEventId);
+            if (replay?.gap) {
+              res.write(
+                `event: replay_gap\ndata: ${JSON.stringify({
+                  requestedAfter: lastEventId,
+                  oldestAvailableSeq: replay.oldestAvailableSeq,
+                  latestSeq: replay.latestSeq,
+                })}\n\n`
+              );
+            }
+            if (replay && Array.isArray(replay.events)) {
+              for (const ev of replay.events) {
+                if (res.writableEnded || res.destroyed) break;
+                const evId = Number.isInteger(ev.seq) ? `id: ${ev.seq}\n` : '';
+                res.write(`${evId}event: event\ndata: ${JSON.stringify(ev)}\n\n`);
+              }
+            }
+          }
+
           store.subscribe(runId, res);
           let cleaned = false;
           let hb = null;
@@ -969,13 +1318,25 @@ export async function createWorkbenchServer(options = {}) {
           if (!VALID_GATE_ACTIONS.has(action)) {
             throw new ValidationError(`不支持的闸门决策操作：${action}`);
           }
-          const ok = orchestrator.resolveGate(runId, {
-            action,
-            spec: body.spec || '',
-            feedback: body.feedback || '',
+          const gateRes = orchestrator.resolveGateDetailed(
+            runId,
+            {
+              action,
+              gateId: typeof body.gateId === 'string' ? body.gateId : '',
+              revision: body.revision,
+              spec: body.spec || '',
+              feedback: body.feedback || '',
+            },
+            { requireGateIdentity: true }
+          );
+          if (!gateRes.ok) {
+            return sendJson(res, 409, { error: gateRes.error, code: gateRes.code });
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            gateId: gateRes.gateId,
+            revision: gateRes.revision,
           });
-          if (!ok) return sendJson(res, 409, { error: '当前任务不处于等待拍板状态' });
-          return sendJson(res, 200, { ok: true });
         }
 
         if (sub === 'cancel' && method === 'POST') {
@@ -986,6 +1347,158 @@ export async function createWorkbenchServer(options = {}) {
         if (sub === 'diff' && method === 'GET') {
           const info = await getWorkspaceDiff(run.effectiveWorkDir || run.workspaceDir);
           return sendJson(res, 200, info);
+        }
+
+        if (sub === 'handoff' && method === 'GET') {
+          const maxBytes = Number(url.searchParams.get('maxBytes')) || 16_000;
+          const targetEngine = url.searchParams.get('targetEngine') || '';
+          const out = buildPortableHandoff(run, { maxBytes, targetEngine });
+          return sendJson(res, 200, out);
+        }
+
+        if (sub === 'retry-summary' && method === 'POST') {
+          await readJsonBody(req);
+          const out = await orchestrator.retrySummary(runId);
+          return sendJson(res, out.ok ? 200 : 502, out);
+        }
+
+        if (sub === 'recover-worktree' && method === 'POST') {
+          const body = await readJsonBody(req);
+          return await withRunDeliveryLock(runId, async () => {
+            const latestRun = store.get(runId);
+            if (!latestRun) return sendJson(res, 404, { error: '找不到该运行记录' });
+            const rec = await createRecoveryWorktree(latestRun, {
+              target: body.target || 'auto',
+              worktreesRoot: options.recoveryWorktreesRoot || undefined,
+            });
+            const updated = store.update(runId, (r) => {
+              if (!r.delivery) r.delivery = {};
+              const prev = Array.isArray(r.delivery.recoveries) ? r.delivery.recoveries : [];
+              r.delivery.recoveries = [
+                {
+                  worktreePath: rec.worktreePath,
+                  branch: rec.branch,
+                  resolvedTarget: rec.resolvedTarget,
+                  resolvedOid: rec.resolvedOid,
+                  recoverCommitSha: rec.recoverCommitSha,
+                  createdAt: rec.createdAt,
+                },
+                ...prev,
+              ].slice(0, 10);
+            });
+            store.appendEvent(runId, {
+              source: 'system',
+              kind: 'worktree',
+              worktreePath: rec.worktreePath,
+              branch: rec.branch,
+              text: `已从 ${rec.resolvedTarget} 快照 (${rec.resolvedOid.slice(0, 10)}) 新建隔离恢复工作树：${rec.worktreePath}`,
+            });
+            return sendJson(res, 201, { ...rec, run: updated });
+          });
+        }
+
+        if (sub === 'delivery' && method === 'GET') {
+          const status = await inspectRunDeliveryStatus(run);
+          return sendJson(res, status.ok ? 200 : 400, status);
+        }
+
+        if (sub === 'deliver' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const action = String(body.action || 'commit').trim();
+          if (orchestrator.isExecutionActive(runId) && (run.status === 'running' || run.status === 'awaiting_approval')) {
+            return sendJson(res, 409, {
+              error: '当前协同任务仍在执行或等待拍板中，请等待阶段结束后再执行 Git 交付',
+              code: 'run_active',
+            });
+          }
+
+          return await withRunDeliveryLock(runId, async () => {
+            const latestRun = store.get(runId);
+            if (!latestRun) return sendJson(res, 404, { error: '找不到该运行记录' });
+            if (latestRun.status === 'running' || latestRun.status === 'awaiting_approval') {
+              return sendJson(res, 409, {
+                error: '当前协同任务仍在执行或等待拍板中，请等待阶段结束后再执行 Git 交付',
+                code: 'run_active',
+              });
+            }
+
+            try {
+              if (action === 'status') {
+                const st = await inspectRunDeliveryStatus(latestRun);
+                return sendJson(res, st.ok ? 200 : 400, st);
+              }
+
+              if (action === 'commit') {
+                const out = await commitRunDeliverable(latestRun, {
+                  message: body.message,
+                  branchName: body.branchName,
+                  allowUnreviewedDrift: body.allowUnreviewedDrift === true,
+                  confirmedTreeOid: typeof body.confirmedTreeOid === 'string' ? body.confirmedTreeOid.trim() : '',
+                });
+                const updated = store.update(runId, (r) => {
+                  r.delivery = out.delivery;
+                });
+                store.appendEvent(runId, {
+                  source: 'system',
+                  kind: 'git_commit',
+                  commitSha: out.commitSha,
+                  branch: out.branch,
+                  text: out.idempotent
+                    ? `已复用现有幂等提交 ${out.commitSha.slice(0, 8)} (${out.branch})`
+                    : `已将已审候选树提交至分支 ${out.branch} (${out.commitSha.slice(0, 8)})`,
+                });
+                return sendJson(res, 200, { ...out, run: updated });
+              }
+
+              if (action === 'push') {
+                const out = await pushRunDeliverable(latestRun, {
+                  remote: body.remote,
+                  branchName: body.branchName,
+                });
+                const updated = store.update(runId, (r) => {
+                  r.delivery = out.delivery;
+                });
+                store.appendEvent(runId, {
+                  source: 'system',
+                  kind: 'git_push',
+                  branch: out.branch,
+                  text: `已推送任务分支 ${out.branch} 到远端 ${out.remote}`,
+                });
+                return sendJson(res, 200, { ...out, run: updated });
+              }
+
+              if (action === 'pr') {
+                const out = await createOrFindDraftPr(latestRun, {
+                  headBranch: body.headBranch,
+                  baseBranch: body.baseBranch,
+                  title: body.title,
+                  body: body.body,
+                });
+                const updated = store.update(runId, (r) => {
+                  r.delivery = out.delivery;
+                });
+                store.appendEvent(runId, {
+                  source: 'system',
+                  kind: 'git_pr',
+                  prUrl: out.prUrl,
+                  text: out.idempotent
+                    ? `已关联现有 Draft PR：${out.prUrl}`
+                    : `已创建 GitHub Draft PR：${out.prUrl}`,
+                });
+                return sendJson(res, 200, { ...out, run: updated });
+              }
+
+              return sendJson(res, 400, { error: `不支持的交付动作：${action}` });
+            } catch (delivErr) {
+              const sc = Number(delivErr.statusCode) || 500;
+              return sendJson(res, sc, {
+                error: delivErr.message || 'Git 交付执行失败',
+                code: delivErr.code || 'delivery_error',
+                ...(delivErr.reviewedTreeOid ? { reviewedTreeOid: delivErr.reviewedTreeOid } : {}),
+                ...(delivErr.liveTreeOid ? { liveTreeOid: delivErr.liveTreeOid } : {}),
+              });
+            }
+          });
         }
       }
 
@@ -1036,17 +1549,26 @@ export async function createWorkbenchServer(options = {}) {
 
       // --- Static Files ---
       if (method === 'GET') {
-        return await serveStatic(res, pathname);
+        return await serveStatic(res, pathname, {
+          sessionToken,
+          reqHost: req.headers.host || '',
+          remoteAddress: req.socket?.remoteAddress || '',
+        });
       }
 
       return sendJson(res, 404, { error: 'Not Found' });
     } catch (err) {
       const statusCode = Number(err.statusCode) || 500;
-      return sendJson(res, statusCode, { error: err.message || 'Internal Server Error' });
+      const responseBody = {
+        error: err.message || 'Internal Server Error',
+        ...(err.code ? { code: err.code } : {}),
+        ...(err.payload && typeof err.payload === 'object' ? err.payload : {}),
+      };
+      return sendJson(res, statusCode, responseBody);
     }
   });
 
-  return { server, store, orchestrator, providerStore, workflowStore, updater };
+  return { server, store, orchestrator, providerStore, workflowStore, updater, sessionToken, beginShutdown };
 }
 
 // Start standalone when run directly
@@ -1056,18 +1578,47 @@ const isDirectRun = Boolean(
 if (isDirectRun) {
   const PORT = Number(process.env.PORT) || 4177;
   const HOST = process.env.HOST || '127.0.0.1';
-  const { server, store, orchestrator, workflowStore } = await createWorkbenchServer();
+  try {
+    assertLoopbackBindHost(HOST);
+  } catch (err) {
+    console.error(`[TENON] ${err.message}`);
+    process.exit(1);
+  }
+  const { server, store, orchestrator, workflowStore, beginShutdown } = await createWorkbenchServer({
+    requireSessionToken: process.env.TENON_DISABLE_AUTH !== '1',
+  });
 
-  const gracefulExit = () => {
-    orchestrator.shutdown();
+  let exiting = false;
+  const gracefulExit = async () => {
+    if (exiting) return;
+    exiting = true;
+
+    // 1. Stop accepting new HTTP requests FIRST so no late mutation can land after final flush
+    beginShutdown();
     store.closeAllStreams();
-    void Promise.allSettled([store.flush(), workflowStore.flush()]).finally(() => {
-      server.close(() => process.exit(0));
+    await new Promise((resolve) => {
+      try {
+        if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
+        if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+        server.close(() => resolve());
+      } catch {
+        resolve();
+      }
     });
-    setTimeout(() => process.exit(0), 2000).unref();
+
+    // 2. Abort active runs/gates, then wait for final serialized persistence flush to completion (never cut off mid-flush!)
+    orchestrator.shutdown();
+    const results = await Promise.allSettled([store.flush(), workflowStore.flush()]);
+    const failed = results.filter((r) => r.status === 'rejected');
+    if (failed.length > 0) {
+      for (const f of failed) {
+        console.error('[TENON] Persistence flush failed during shutdown:', f.reason?.message || f.reason);
+      }
+    }
+    process.exit(failed.length > 0 ? 1 : 0);
   };
-  process.on('SIGINT', gracefulExit);
-  process.on('SIGTERM', gracefulExit);
+  process.on('SIGINT', () => { void gracefulExit(); });
+  process.on('SIGTERM', () => { void gracefulExit(); });
 
   server.listen(PORT, HOST, () => {
     console.log(`[TENON] Multi-Agent Workbench running at http://${HOST}:${PORT}`);

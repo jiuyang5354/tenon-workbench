@@ -17,3 +17,6 @@ desktop.ini
 .idea/
 node_modules/
 dist/
+
+# Local visual design archives (never stage or capture into candidate trees)
+TENON品牌KV全套视觉_2026-11-27/_archive/

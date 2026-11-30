@@ -875,6 +875,7 @@
           <span class="fluid-active-pill" aria-hidden="true"></span>
           <button type="button" class="insp-tab segment-item control-compact active" role="tab" aria-selected="true" data-insp="diff">Git Diff</button>
           <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="review">审查门禁</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="delivery">交付交接</button>
           <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="preview">实时预览</button>
           <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="runs">运行队列</button>
           <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="events">事件终端</button>
@@ -904,6 +905,12 @@
           <div class="empty-inline">
             <span class="mono-xs">审查门禁 · 待命</span>
             <p>运行全链路或审查门禁模式后，这里会展示 BLOCKING 与 SUGGESTION 两级裁决明细</p>
+          </div>
+        </div>
+        <div class="delivery-panel hidden" id="inspectorDeliveryBox">
+          <div class="empty-inline">
+            <span class="mono-xs">交付与交接 · 待命</span>
+            <p>集中核验已批契约、已审代码树 OID、任务分支本地 Commit / PR 交付与 16KB 跨模型交接包</p>
           </div>
         </div>
         <div class="preview-panel hidden" id="inspectorPreviewBox"></div>

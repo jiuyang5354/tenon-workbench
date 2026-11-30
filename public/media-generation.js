@@ -1276,8 +1276,45 @@
       try { localStorage.setItem('tenon_preview_split', String(Math.round(pct * 10) / 10)); } catch {}
     }
 
+    function buildSandboxedPreviewHtml(rawHtml) {
+      const raw = String(rawHtml || '');
+      if (!raw) return '';
+      const baseHref =
+        typeof window !== 'undefined' &&
+        window.location &&
+        /^https?:$/i.test(window.location.protocol)
+          ? `${window.location.origin}/`
+          : '';
+      if (!baseHref) return raw;
+      if (typeof DOMParser === 'function') {
+        try {
+          const doc = new DOMParser().parseFromString(raw, 'text/html');
+          if (doc) {
+            if (doc.querySelector('base[href]')) return raw;
+            const head = doc.head || doc.createElement('head');
+            if (!doc.head && doc.documentElement) {
+              doc.documentElement.insertBefore(head, doc.documentElement.firstChild);
+            }
+            const baseEl = doc.createElement('base');
+            baseEl.setAttribute('href', baseHref);
+            head.insertBefore(baseEl, head.firstChild);
+            return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+          }
+        } catch {
+          // Fall through to safe comment-stripped fallback
+        }
+      }
+      const noComments = raw.replace(/<!--[\s\S]*?-->/g, '');
+      if (/<base\b[^>]*\bhref\s*=/i.test(noComments)) return raw;
+      const baseTag = `<base href="${baseHref.replace(/"/g, '&quot;')}">`;
+      return `<!doctype html><head>${baseTag}</head>${raw}`;
+    }
+
     function render() {
       const safeSrcdoc = htmlSnippet || '';
+      const sandboxedPreviewSrc = safeSrcdoc
+        ? `data:text/html;charset=utf-8,${encodeURIComponent(buildSandboxedPreviewHtml(safeSrcdoc))}`
+        : '';
       const hasUrl = Boolean(currentUrl);
       const displayUrl = hasUrl ? currentUrl : safeSrcdoc ? 'sandbox://artifact-preview.html' : 'http://127.0.0.1:4177/';
       const activeCode = (codeSnippet || safeSrcdoc || fallbackCode).trim();
@@ -1324,7 +1361,7 @@
                     <div class="cps-preview-body">
                       ${
                         safeSrcdoc
-                          ? `<iframe class="cps-preview-iframe" sandbox="allow-scripts" srcdoc="${escapeHtml(safeSrcdoc)}" title="HTML 组件实时预览"></iframe>`
+                          ? `<iframe class="cps-preview-iframe" sandbox="allow-scripts" src="${sandboxedPreviewSrc}" title="HTML 组件实时预览"></iframe>`
                           : `<div class="cps-deploy-card">
                               <span class="cps-deploy-kicker">Deploy to production</span>
                               <strong class="cps-deploy-target mono">${escapeHtml(targetName)}</strong>
@@ -1367,7 +1404,7 @@
                       hasUrl
                         ? `<iframe class="safari-iframe" id="safariFrame" src="${escapeHtml(currentUrl)}" title="Safari 实时页面预览"></iframe>`
                         : safeSrcdoc
-                          ? `<iframe class="safari-iframe" id="safariFrame" sandbox="allow-scripts" srcdoc="${escapeHtml(safeSrcdoc)}" title="HTML 产物实时预览"></iframe>`
+                          ? `<iframe class="safari-iframe" id="safariFrame" sandbox="allow-scripts" src="${sandboxedPreviewSrc}" title="HTML 产物实时预览"></iframe>`
                           : `<div class="safari-standby">
                               ${renderSafariMockupSvg({ url: 'localhost:3000' })}
                               <p class="safari-standby-note">在上方地址栏输入本地开发地址（如 <code>http://localhost:3000</code>）回车即可实时预览。</p>

@@ -52,15 +52,16 @@ async function findCachedElectronZip(version) {
 }
 
 async function resolveOfflineElectronDist(version) {
-  const cachedZip = await findCachedElectronZip(version);
-  if (cachedZip) {
-    console.log(`[TENON Build] Using local cached Electron zip: ${cachedZip}`);
-    return cachedZip;
-  }
   const localDist = path.join(ROOT, 'node_modules', 'electron', 'dist');
   if (await exists(path.join(localDist, 'electron.exe'))) {
     console.log(`[TENON Build] Using local unpacked Electron dist: ${localDist}`);
     return localDist;
+  }
+  const cachedZip = await findCachedElectronZip(version);
+  if (cachedZip) {
+    const zipDir = path.dirname(cachedZip);
+    console.log(`[TENON Build] Using local cached Electron zip dir: ${zipDir}`);
+    return zipDir;
   }
   return null;
 }
@@ -70,12 +71,21 @@ const offlineDist = await resolveOfflineElectronDist(electronVersion);
 
 const userArgs = process.argv.slice(2);
 const builderArgs = userArgs.length > 0 ? [...userArgs] : ['--win', 'nsis'];
+if (electronVersion && !builderArgs.some((a) => a.startsWith('--config.electronVersion='))) {
+  builderArgs.push(`--config.electronVersion=${electronVersion}`);
+}
 if (offlineDist && !builderArgs.some((a) => a.startsWith('--config.electronDist='))) {
   builderArgs.push(`--config.electronDist=${offlineDist}`);
 }
 
 const localBuilderCli = path.join(ROOT, 'node_modules', 'electron-builder', 'cli.js');
-const useDirectNode = await exists(localBuilderCli);
+if (!(await exists(localBuilderCli))) {
+  console.error(
+    `[TENON Build] Refusing unpinned fallback: local locked electron-builder not found at ${localBuilderCli}.\n` +
+    '[TENON Build] Please run "npm ci" (or "npm install") to install the lockfile-pinned devDependencies first.'
+  );
+  process.exit(1);
+}
 
 const spawnEnv = {
   ...process.env,
@@ -83,24 +93,12 @@ const spawnEnv = {
   ELECTRON_MIRROR: process.env.ELECTRON_MIRROR || 'https://npmmirror.com/mirrors/electron/',
 };
 
-let child;
-if (useDirectNode) {
-  // Invoke electron-builder directly via Node to avoid cmd.exe quoting issues on paths with spaces
-  child = spawn(process.execPath, [localBuilderCli, ...builderArgs], {
-    cwd: ROOT,
-    stdio: 'inherit',
-    env: spawnEnv,
-  });
-} else {
-  const isWin = process.platform === 'win32';
-  const cmd = isWin ? 'npx.cmd' : 'npx';
-  child = spawn(cmd, ['electron-builder', ...builderArgs], {
-    cwd: ROOT,
-    stdio: 'inherit',
-    shell: isWin,
-    env: spawnEnv,
-  });
-}
+// Invoke lockfile-pinned electron-builder directly via Node to avoid cmd.exe quoting issues on paths with spaces
+const child = spawn(process.execPath, [localBuilderCli, ...builderArgs], {
+  cwd: ROOT,
+  stdio: 'inherit',
+  env: spawnEnv,
+});
 
 child.on('error', (err) => {
   console.error(`[TENON Build] Failed to launch electron-builder: ${err.message}`);

@@ -13,14 +13,18 @@
 桌面欢迎页的榫卯模型使用随应用分发的 three.js r187（MIT，见 `public/vendor/three/`），可离线渲染。
 
 * **零第三方 npm 依赖，秒级冷启动**：纯 Node.js 原生 HTTP + SSE 实时流式推送，开箱即用。
-* **100% 合规官方 CLI 封装**：只调用本机官方 `agy --print --output-format stream-json` 与 `codex exec --json`，不触碰私有接口，绝不开放无沙箱全权限模式（强制 `workspace-write` / `read-only`）。
+* **标准公开 CLI 参数调用与严格沙箱边界**：通过公开命令行参数调用本机已安装的 `agy --print --output-format stream-json` 与 `codex exec --json`，不读取客户端私有凭据文件，禁用无沙箱全权限模式（强制限定 `workspace-write` / `read-only`）；各上游工具的使用条款与额度计费请以对应服务商官方政策为准。
 * **五种实战协同模式**：
   1. **全链路协同**：`01 Gemini 只读规划` → `02 人工拍板闸门（可在线修改指令或打回重来）` → `03 Codex 沙箱施工` → `04 Pre-CI 分级审查（最多 2 轮，高危文件自动升 xhigh）` → `05 Gemini 人话交付汇报`
   2. **独立规划**：仅用 Gemini 输出接口契约与验收清单
   3. **Codex 直派**：指定接口契约直接下发 Codex 施工，支持 Git Worktree 隔离与 `--resume` 会话续跑
   4. **审查门禁**：针对工作区 Git 变更运行两级审查（`BLOCKING` vs `SUGGESTION`），命中 auth / payment / permission / deploy 等路径自动升档 `xhigh`
   5. **文案顾问**：请 Gemini 4 Neon 去除界面文案与交互说明中的 AI 解释腔
-* **附带三套独立 CLI 脚本 & 规则模板**：即使不开网页，也可以在终端或 Antigravity 中直接调用 `gemini-ask.mjs`、`codex-worker.mjs`、`codex-review.mjs`，并内置 `templates/GEMINI.md` 与 `templates/CODEX.md`。
+* **附带独立 CLI 脚本、只读 MCP 协调服务与规则模板**：即使不开网页，也可以在终端或外部 IDE 中直接调用 `gemini-ask.mjs`、`codex-worker.mjs`、`codex-review.mjs`，或通过 `npm run mcp`（`scripts/tenon-mcp-stdio.mjs`）启动零依赖只读 `stdio` MCP 协调服务查询运行台账、定额交接包与仓库规则；内置 `templates/GEMINI.md` 与 `templates/CODEX.md`。
+* **可校验 Git 候选树指纹、定额便携交接包（`tenon.handoff.v1`）与仓库规则预览**：
+  * **不污染 `.git/index` 的候选树指纹与幂等本地交付（`lib/git-delivery.mjs`）**：通过临时 `GIT_INDEX_FILE` 快照锁定包含二进制与未追踪文件的 40 位 Git Tree OID（`candidateTreeOid` / `reviewedTreeOid`），审查后若磁盘发生未审改动自动 `409 tree_drift` 拦截；支持在托管分支 `tenon/<runId>` 上幂等单次 `Commit`、独立 `Push` 与防重复 `Draft PR`；
+  * **16KB 定额便携交接包（`lib/handoff.mjs`）**：跨模型续聊与画布 `规划 → 施工` 连线传递严格遵守 UTF-8 字节上限（零截断乱码），分离「拍板契约与门禁事实」和「模型解释性摘要」，并显式记录被省略轮次引用；
+  * **作用域仓库规则预览（`lib/repo-rules.mjs`）**：自动展示当前工作区生效的 `AGENTS.md` / `AGENTS.override.md` / `CLAUDE.md` / `GEMINI.md`（`realpath.native` 防符号链接越界 + 阻断 `$HOME` 攀爬），并支持为纯 HTTP REST 模型按需勾选 SHA-256 锁定注入。
 * **Codex 桌面端聊天流式界面 + 三节点交互画布 + ThinkingOrbs + 连续曲率圆角体系**：以 Awwwards SOTD 7.37 标杆 **DeepBook** 为视觉基调，全站统一采用**连续曲率圆角（Squircle 阶梯：`10px / 18px / 24px / 999px`）** 与胶囊按键几何呼应，原生融合：
   * **全局自定义黑曜石模型选择器**：彻底替换原生操作系统 `<select>`，提供分组展示（`Gemini 4 Neon / Series / Orchestrator / 3.8 Flash`）、实时搜索、内联刷新与 Codex 自定义模型输入；
   * **3D Fibonacci `ThinkingOrbs` 活体点球状态引擎（`public/thinking-orbs.js`）**：根据真实阶段自动切换 `reasoning-twins`（规划思考）、`working-gyro`（沙箱施工）、`searching-lighthouse`（Pre-CI 扫描）、`waiting`（等待拍板）与 `compacting-fuse`（汇报汇总），零依赖纯 SVG 矢量渲染；
@@ -84,6 +88,12 @@ node scripts/codex-worker.mjs --dir "D:\your-project" --effort high "按接口�
 
 # 4. Pre-CI 代码审查门禁（退出码 0=通过 / 2=检出 BLOCKING 拦截 / 1=执行异常）
 node scripts/codex-review.mjs --dir "D:\your-project"
+
+# 5. 只读 stdio MCP 协调服务（供外部 IDE / Agent 查询台账、16KB 交接包与仓库规则）
+npm run mcp
+
+# 6. 发版与打包完备性自检（校验零第三方运行依赖、打包覆盖率与全量语法）
+npm run check:release
 ```
 
 ---
@@ -94,12 +104,17 @@ node scripts/codex-review.mjs --dir "D:\your-project"
 ├── server.mjs               # Node HTTP + SSE 服务入口
 ├── start.ps1 / 启动工作台.bat # Windows 一键启动器
 ├── lib/
-│   ├── cli-detect.mjs       # 本机 agy / codex / git 探测与 config.toml 只读解析
+│   ├── atomic-fs.mjs        # 统一 Windows 严格原子落盘（fsync + 重命名重试，禁用非原子覆盖）
+│   ├── cli-detect.mjs       # 本机 agy / codex / claude / git 探测与 config.toml 只读解析
 │   ├── runners.mjs          # agy stream-json & codex exec --json 子进程流式执行器
-│   ├── orchestrator.mjs     # 五模式调度状态机、人工拍板闸门与分级审查循环
-│   ├── workspace.mjs        # Git 探测、Diff 提取与高危路径自动升档判断
-│   └── store.mjs            # 本地台账持久化 (data/runs.json, 已 gitignore) 与 SSE 广播
-├── scripts/                 # 可脱离网页独立调用的三大 CLI 封装脚本
+│   ├── orchestrator.mjs     # 五模式调度状态机、并发限流与工作区写互斥锁、人工拍板溯源
+│   ├── git-delivery.mjs     # 隔离 GIT_INDEX_FILE 候选树指纹、409 漂移拦截、幂等交付与快照恢复工作树
+│   ├── handoff.mjs          # 16KB UTF-8 定额便携交接包 (tenon.handoff.v1) 与省略引用声明
+│   ├── repo-rules.mjs       # realpath.native 沙箱仓库规则预览与 HTTP REST 按需注入
+│   ├── workflows.mjs        # 多节点集群 DAG 拓扑校验、执行前预检与草稿/工作流乐观锁
+│   ├── workspace.mjs        # Git 探测、托管分支 Worktree 隔离与高危路径自动升档判断
+│   └── store.mjs            # 本地台账持久化 (data/runs.json)、SSE Last-Event-ID 序号重放与广播
+├── scripts/                 # 独立 CLI 封装脚本与 tenon-mcp-stdio.mjs 只读 MCP 协调服务
 ├── templates/               # 可直接复用的 GEMINI.md 与 CODEX.md 双模型规则模板
 ├── public/                  # DeepBook 精密工程风前端与 Tweaks 实时调参台
 └── tests/                   # 零依赖 node:test 单元与接口集成测试
@@ -109,7 +124,10 @@ node scripts/codex-review.mjs --dir "D:\your-project"
 
 ## 安全与隐私说明
 
-* 所有任务历史仅保存在本地 `data/runs.json`（已在 `.gitignore` 忽略），不会上传到任何第三方服务端。
-* 所有状态修改类 `POST` 接口均强制校验本地 `Origin`、`Sec-Fetch-Site` 与 `Content-Type: application/json`，防止浏览器跨站 CSRF 触发本地命令行执行。
-* `lib/cli-detect.mjs` 仅读取 `config.toml` 中的非敏感字段（默认模型、provider 名称与推理深度），**绝不读取或暴露 `auth.json`、API Key 或任何凭据**。
-* `codex-worker` 强制限定沙箱为 `workspace-write` 或 `read-only`（含 `--resume` 续跑），禁用 `--dangerously-bypass-approvals-and-sandbox`；开启 Worktree 时使用受管隔离目录，确保施工、Diff 与审查全部命中同一隔离工作树。
+完整威胁模型与外联域名白名单请参阅 [SECURITY.md](SECURITY.md)，版本演进记录请参阅 [CHANGELOG.md](CHANGELOG.md)，开源许可协议请参阅 [LICENSE](LICENSE)（MIT）。
+
+* **本地回环 + 会话令牌双重隔离**：服务仅绑定 `127.0.0.1`，全量校验 `Host` 回环白名单、`Sec-Fetch-Site`、`Origin` 以及每进程随机生成的 256-bit 会话令牌（`HttpOnly; SameSite=Strict` Cookie + `X-Tenon-Token`），阻断跨站请求与 DNS Rebinding。
+* **凭据加密落盘与环境变量引用**：外部 API Key 在桌面端通过系统级 `safeStorage`（Windows DPAPI / macOS Keychain）加密存储，Web 模式采用本机独立密钥 `AES-256-GCM` 加密，支持 `env:OPENAI_API_KEY` 动态环境变量引用与一键清空密钥；设置页可随时关闭本机 CLI 与端口（`11434` / `1234`）自动探测。
+* **本地台账不外传**：所有任务历史仅保存在本地 `data/runs.json`（已在 `.gitignore` 忽略），不设任何后台遥测上报。
+* **只读非敏感 CLI 配置探测**：`lib/cli-detect.mjs` 仅读取 `config.toml` 中的默认模型与推理深度字段，**绝不读取或暴露 `auth.json`、API Key 或任何账号令牌**。
+* **沙箱边界、门禁默认拒绝与更新包哈希校验**：`codex-worker` 强制限定沙箱为 `workspace-write` 或 `read-only`，Pre-CI 审查异常时默认拒绝（Fail-Closed）并带 `gateId` 版本锁转交人工拍板；应用内更新下载与启动前执行双阶段 `SHA-256` 完整性校验。

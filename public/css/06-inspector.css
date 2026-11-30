@@ -576,10 +576,14 @@
 
 .inspector-tabs .insp-tab {
   height: 28px;
-  padding: 0 8px;
+  padding: 0 6px;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 11.5px;
   border-radius: 6px;
+}
+
+.inspector-head-actions {
+  flex-shrink: 0;
 }
 
 .inspector-body {
@@ -710,17 +714,176 @@
 .event-row:is([data-kind="gate"], [data-kind="review_block"]) .event-src { color: var(--state-warn); }
 .event-row:is([data-kind="completed"], [data-kind="review_pass"]) .event-src { color: var(--state-ok); }
 
-@container inspector (max-width: 415px) {
+@container inspector (max-width: 460px) {
   .inspector-head {
     display: grid;
     grid-template-columns: minmax(0,1fr) auto;
     height: auto;
     min-height: 48px;
     padding: 4px 8px;
-    gap: 4px;
+    gap: 6px;
   }
   .inspector-tabs { flex-wrap: wrap; }
-  .inspector-tabs .insp-tab { padding-inline: 4px; font-size: 11px; }
-  .inspector-head-actions { gap: 0; }
+  .inspector-tabs .insp-tab { padding-inline: 6px; font-size: 11px; }
+  .inspector-head-actions { gap: 2px; }
   .inspector-body { padding: 12px; }
+}
+
+/* ==========================================================================
+   Phase 2: Verifiable Git Delivery Ledger, Portable Handoff & Repo Rules
+   Flat 4px architectural grid — zero nested Double-Bezel card slop
+   ========================================================================== */
+
+.delivery-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.deliv-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.deliv-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.deliv-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deliv-ledger-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.deliv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-subtle);
+  font-size: 12px;
+}
+
+.deliv-row-k {
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.deliv-row-v {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-primary);
+  text-align: right;
+  word-break: break-word;
+}
+
+.deliv-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  word-break: normal;
+}
+
+.deliv-pill.is-ok {
+  border-color: var(--state-ok);
+  color: var(--state-ok);
+}
+
+.deliv-pill.is-warn {
+  border-color: var(--state-warn);
+  color: var(--state-warn);
+}
+
+.deliv-pill.is-err {
+  border-color: var(--state-err);
+  color: var(--state-err);
+}
+
+.deliv-commit-box {
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sharp);
+  color: var(--ink-primary);
+  resize: vertical;
+}
+
+.deliv-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deliv-pre-drawer {
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--bg-surface-1);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sharp);
+  color: var(--ink-primary);
+}
+
+.deliv-rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-subtle);
+  font-size: 12px;
+}
+
+.deliv-rule-row:last-child {
+  border-bottom: 0;
+}
+
+.deliv-rule-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.deliv-rule-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
 }
