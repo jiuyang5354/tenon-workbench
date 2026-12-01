@@ -1,0 +1,78 @@
+name: 🐛 Bug 报告
+description: 报告一个让 TENON 无法正常工作的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢你花时间报告问题！请尽量填全下面的信息，这样能更快定位问题。
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望的结果是什么？
+      placeholder: 例如：运行 Codex 直派模式时，审查门禁一直卡在 Pre-CI 阶段不返回结果。
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 请列出能稳定复现问题的具体步骤
+      placeholder: |
+        1. 启动 `node server.mjs`
+        2. 选择 Codex 直派模式
+        3. 输入任务描述 "..."
+        4. 点击提交后...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: 涉及的 Agent
+      options:
+        - Gemini (agy)
+        - Codex
+        - Claude Code
+        - OpenAI / Anthropic / Gemini REST API
+        - Ollama / LM Studio
+        - 桌面端 / 节点画布 UI
+        - 多个 / 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统与版本
+      placeholder: 例如：Windows 11 23H2
+    validations:
+      required: true
+
+  - type: input
+    id: node-version
+    attributes:
+      label: Node.js 版本
+      description: 运行 `node -v` 查看
+      placeholder: 例如：v24.14.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错信息 / 日志片段
+      description: 控制台输出、`data/runs.json` 相关记录，或截图均可
+      render: shell
+
+  - type: checkboxes
+    id: security
+    attributes:
+      label: 安全自查
+      options:
+        - label: 我确认这不是一个安全漏洞（如果是安全问题，请改用私密渠道报告，不要在此公开提交）
+          required: true

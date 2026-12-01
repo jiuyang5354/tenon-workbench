@@ -1,0 +1,38 @@
+name: 💡 功能建议
+description: 提出一个新想法或改进建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前建议先去 [Discussions](https://github.com/jiuyang5354/tenon-workbench/discussions) 发一个帖子讨论方向，
+        获得基本共识后再在这里正式提交，能避免白白投入时间写出不会被采纳的功能。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 这个功能解决什么问题？
+      description: 描述你遇到的具体场景或痛点，而不是直接跳到解决方案
+      placeholder: 例如：目前只能在本机访问 Web 界面，出差在外没法远程审批任务。
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 你期望的解决方式
+      placeholder: 例如：支持通过 Tailscale 或类似方式远程访问工作台界面。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的其他方案（可选）
+
+  - type: input
+    id: discussion-link
+    attributes:
+      label: 相关 Discussion 链接（如有）
+      placeholder: https://github.com/jiuyang5354/tenon-workbench/discussions/...
