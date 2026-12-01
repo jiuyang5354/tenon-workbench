@@ -60,6 +60,7 @@
     waveAmplitude: 55,
     crosshairs: false,
     hatch: false,
+    glass: 'full',
     motion: true,
   };
 
@@ -76,6 +77,14 @@
     autoCheckUpdates: (() => {
       try { return localStorage.getItem('tenon_auto_check_updates') !== '0'; } catch { return true; }
     })(),
+    disableLocalProbe: (() => {
+      try { return localStorage.getItem('tenon_disable_local_probe') === '1'; } catch { return false; }
+    })(),
+    deliveryStatusCache: new Map(), // runId -> { key, data }
+    handoffCache: new Map(),        // runId -> { key, data }
+    repoRulesCache: { dir: '', rules: [] },
+    selectedRulesByWorkspace: new Map(), // normalizedWsDir -> Map<relPath, sha256>
+    deliveryExpanded: { contract: false, handoff: false },
     customCodexModels: [],
     assets: null,
     runs: [],
@@ -143,17 +152,35 @@
   function loadTweaks() {
     try {
       const saved = JSON.parse(localStorage.getItem('conduit_tweaks_v7') || 'null');
-      return saved ? { ...DEFAULT_TWEAKS, ...saved } : { ...DEFAULT_TWEAKS };
+      const tweaks = { ...DEFAULT_TWEAKS, ...saved };
+      if (tweaks.glass === false) tweaks.glass = 'off';
+      if (!['off', 'float', 'full'].includes(tweaks.glass)) tweaks.glass = 'full';
+      if (saved?.glass !== undefined && saved.glass !== tweaks.glass) saveTweaks(tweaks);
+      return tweaks;
     } catch {
       return { ...DEFAULT_TWEAKS };
     }
   }
 
-  function saveTweaks() {
+  function saveTweaks(tweaks = appState.tweaks) {
     try {
-      localStorage.setItem('conduit_tweaks_v7', JSON.stringify(appState.tweaks));
+      localStorage.setItem('conduit_tweaks_v7', JSON.stringify(tweaks));
     } catch {
       // Ignore
+    }
+  }
+
+  function syncComposerOverlap() {
+    const vp = el('conversationViewport');
+    const dock = document.querySelector('.composer-dock');
+    if (document.documentElement.dataset.glass !== 'full') {
+      vp.style.removeProperty('--composer-overlap');
+      return;
+    }
+    const pinned = appState.stickyBottom;
+    vp.style.setProperty('--composer-overlap', dock.getBoundingClientRect().height + 'px');
+    if (pinned && vp.clientHeight && getComputedStyle(dock).position === 'absolute') {
+      vp.scrollTop = vp.scrollHeight;
     }
   }
 
@@ -167,6 +194,10 @@
     root.dataset.canvasScale = String(t.canvasScale || '2');
     root.dataset.canvasGrid = String(t.canvasGrid || 'dots');
     root.dataset.crosshairs = t.crosshairs ? 'on' : 'off';
+    if (root.dataset.glass !== t.glass) {
+      root.dataset.glass = t.glass;
+      syncComposerOverlap();
+    }
     root.dataset.hatch = t.hatch ? 'on' : 'off';
     root.dataset.motion = t.motion ? 'on' : 'off';
     root.style.setProperty('--base-font-size', `${t.fontSize}px`);
@@ -202,7 +233,9 @@
     document.querySelectorAll('.tweak-pills').forEach((group) => {
       const key = group.dataset.tweak;
       group.querySelectorAll('button').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.val === String(t[key]));
+        const selected = btn.dataset.val === String(t[key]);
+        btn.classList.toggle('active', selected);
+        if (key === 'glass') btn.setAttribute('aria-pressed', String(selected));
       });
     });
 
@@ -275,7 +308,7 @@
         <span class="toast-title">${escapeHtml(title)}</span>
         ${body ? `<span class="toast-body">${escapeHtml(body)}</span>` : ''}
       </div>
-      <button type="button" class="toast-close" aria-label="关闭通知">
+      <button type="button" class="toast-close btn-icon control-compact" aria-label="关闭通知">
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>`;
 
@@ -309,10 +342,15 @@
   }
 
   function formatInline(s) {
-    return s
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
+    const emphasis = (text) => text
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    return s.split(/(`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/gi).map((token, index) => {
+      if (index % 2 === 0) return emphasis(token);
+      if (token.startsWith('`')) return `<code>${token.slice(1, -1)}</code>`;
+      const split = token.indexOf('](');
+      return `<a href="${token.slice(split + 2, -1)}" target="_blank" rel="noopener noreferrer">${emphasis(token.slice(1, split))}</a>`;
+    }).join('');
   }
 
   function renderMarkdown(raw) {
@@ -322,8 +360,9 @@
     return blocks
       .map((part) => {
         if (part.startsWith('```') && part.endsWith('```')) {
-          const inner = part.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/```$/, '');
-          return `<pre><code>${escapeHtml(inner)}</code></pre>`;
+          const fence = /^```([\w+-]*)\r?\n/.exec(part);
+          const inner = part.slice(fence?.[0].length ?? 3, -3);
+          return `<div class="md-code-block"><div class="md-code-toolbar"><span>${escapeHtml(fence?.[1] || '代码')}</span><button type="button" class="md-copy-code btn-ghost control-compact" aria-label="复制代码">复制</button></div><pre><code>${escapeHtml(inner)}</code></pre></div>`;
         }
         const escaped = escapeHtml(part);
         const lines = escaped.split(/\r?\n/);
@@ -383,13 +422,33 @@
       .join('');
   }
 
+  function getSessionToken() {
+    return document.querySelector('meta[name="tenon-session-token"]')?.getAttribute('content') || '';
+  }
+
+  function buildApiHeaders(extra = {}) {
+    const token = getSessionToken();
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { 'X-Tenon-Token': token } : {}),
+      ...extra,
+    };
+  }
+
   async function api(url, opts = {}) {
+    const { headers: customHeaders, ...restOpts } = opts;
     const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      ...opts,
+      ...restOpts,
+      headers: buildApiHeaders(customHeaders || {}),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status;
+      err.code = data.code || '';
+      err.data = data;
+      throw err;
+    }
     return data;
   }
 
@@ -402,6 +461,11 @@
       showToast('复制失败，请手动选中复制');
     }
   }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('.md-copy-code');
+    if (button) copyText(button.closest('.md-code-block').querySelector('code').textContent, '代码已复制');
+  });
 
   /* =========================================================================
      21st.dev Segmented Tabs Fluid Indicator (#26923)
@@ -1134,9 +1198,9 @@
     const toolbar = `
       <div class="diff-toolbar">
         <span class="mono-xs">${files.length} 个文件 · <span class="diff-cnt-add">+${totalAdd}</span> / <span class="diff-cnt-del">-${totalDel}</span></span>
-        <div class="diff-mode-toggle">
-          <button type="button" data-diff-mode="unified" class="${mode === 'unified' ? 'active' : ''}">Unified</button>
-          <button type="button" data-diff-mode="split" class="${mode === 'split' ? 'active' : ''}">Split</button>
+        <div class="diff-mode-toggle segment-control" role="group" aria-label="差异视图">
+          <button type="button" data-diff-mode="unified" aria-pressed="${mode === 'unified'}" class="segment-item control-compact ${mode === 'unified' ? 'active' : ''}">Unified</button>
+          <button type="button" data-diff-mode="split" aria-pressed="${mode === 'split'}" class="segment-item control-compact ${mode === 'split' ? 'active' : ''}">Split</button>
         </div>
       </div>`;
 
@@ -1182,8 +1246,8 @@
 
         return `
           <div class="diff-file-card">
-            <button type="button" class="diff-file-head" data-toggle-file="${escapeHtml(file.path)}">
-              <span class="diff-file-name">${collapsed ? '[+]' : '[-]'} ${escapeHtml(file.path)}</span>
+            <button type="button" class="diff-file-head" data-toggle-file="${escapeHtml(file.path)}" aria-expanded="${!collapsed}">
+              <span class="diff-file-name"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6 3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> ${escapeHtml(file.path)}</span>
               <span class="diff-counts"><span class="diff-cnt-add">+${file.additions}</span><span class="diff-cnt-del">-${file.deletions}</span></span>
             </button>
             ${collapsed ? '' : `<div class="diff-file-body">${bodyHtml}</div>`}
@@ -1406,16 +1470,18 @@
             const timeShort = new Date(r.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
             const cleanTitle = stripPreferenceTag(r.title) || '新协同会话';
             return `
-              <div class="thread-row ${active ? 'active' : ''}" data-thread-id="${escapeHtml(r.id)}" title="${escapeHtml(cleanTitle)}">
+              <div class="thread-row ${active ? 'active' : ''}" data-thread-id="${escapeHtml(r.id)}">
+                <button type="button" class="thread-open" aria-label="${escapeHtml(cleanTitle)}"${active ? ' aria-current="true"' : ''}></button>
+                <span class="control-tooltip" role="tooltip">${escapeHtml(cleanTitle)}</span>
                 <span class="thread-dot ${escapeHtml(r.status)}"></span>
                 <div class="thread-info sidebar-label">
-                  <span class="thread-title">${escapeHtml(cleanTitle)}</span>
-                  <span class="thread-sub">${escapeHtml(MODE_LABELS[r.mode] || r.mode)} · ${timeShort}</span>
+                  <span class="thread-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(cleanTitle)}</span>
+                  <span class="thread-sub">${escapeHtml(MODE_LABELS[r.mode] || r.mode)} · <time class="mono">${timeShort}</time></span>
                 </div>
                 <div class="thread-actions sidebar-label">
-                  <button type="button" class="thread-act-btn ${r.pinned ? 'pinned' : ''}" data-act="pin" data-id="${escapeHtml(r.id)}" title="${r.pinned ? '取消置顶' : '置顶'}">P</button>
-                  <button type="button" class="thread-act-btn" data-act="rename" data-id="${escapeHtml(r.id)}" title="重命名">R</button>
-                  <button type="button" class="thread-act-btn" data-act="delete" data-id="${escapeHtml(r.id)}" title="删除">×</button>
+                  <button type="button" class="thread-act-btn ${r.pinned ? 'pinned' : ''}" data-act="pin" data-id="${escapeHtml(r.id)}" aria-pressed="${!!r.pinned}" title="${r.pinned ? '取消置顶' : '置顶'}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m7 3 6 6-2 0-2 2-1.5-.5L4 14l-.8-.8 3.5-3.5L6 8l2-3z"/></svg></button>
+                  <button type="button" class="thread-act-btn" data-act="rename" data-id="${escapeHtml(r.id)}" title="重命名"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 13 3.5-.8 6.7-6.7-2.7-2.7-6.7 6.7zM9 4.5l2.5 2.5"/></svg></button>
+                  <button type="button" class="thread-act-btn" data-act="delete" data-id="${escapeHtml(r.id)}" title="删除"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.8 9h6.4l.8-9"/></svg></button>
                 </div>
               </div>`;
           })
@@ -1518,7 +1584,7 @@
     el('threadMessages').innerHTML = '';
     el('topbarTitle').textContent = '新协同会话';
     el('topbarMeta').textContent = '本地多模型协同工作台';
-    el('btnCancelRun').classList.add('hidden');
+    el('composerRunControls').classList.add('hidden');
     el('sendCtaGroup').classList.remove('hidden');
     el('composerShell').classList.remove('is-streaming');
     syncLiveSteerUi(null);
@@ -1590,16 +1656,10 @@
         }
       }
       const cancelOrb = el('cancelRunOrb');
-      const cancelBtn = el('btnCancelRun');
       const cancelLbl = el('cancelRunLabel');
       if (cancelOrb) {
         window.ConduitOrbs.applyAiOrbState(cancelOrb, aiState, { settleMs: 0, forcePaused: paused });
-        if (cancelBtn) {
-          cancelBtn.dataset.aiState = aiState;
-          cancelBtn.dataset.aiTone = v.tone;
-          cancelBtn.title = `${label} (${aiState}) · 点击立即停止当前协同`;
-        }
-        if (cancelLbl) cancelLbl.textContent = label;
+        if (cancelLbl && cancelLbl.textContent !== label) cancelLbl.textContent = label;
       }
       // Keep anchored Composer Orb Popover synced whenever visible
       const pop = el('composerOrbPopover');
@@ -2238,17 +2298,25 @@
       </div>`;
   }
 
+  // Turns that appear while a run is open get a one-shot entrance; re-renders and thread switches do not replay it.
+  const seenTurnKeys = new Set();
+  let lastTurnRunId = null;
+
   function renderChatMessagesHtml(run, messages) {
     const htmlParts = [];
+    const animateNew = lastTurnRunId === run.id;
+    lastTurnRunId = run.id;
     (messages || []).forEach((msg, idx) => {
       const msgKey = msg.id || `${run.id}:msg:${idx}`;
+      const enterCls = animateNew && !seenTurnKeys.has(msgKey) ? ' turn-enter' : '';
+      seenTurnKeys.add(msgKey);
       const ts = new Date(msg.createdAt || run.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
       if (msg.role === 'user') {
         const steerTag = msg.steered
           ? `<span class="steer-msg-tag mono-xs">${msg.steerReason === 'next-step' ? '运行中改目标 · 下步生效' : '中途打断 · 新目标'}</span>`
           : '';
         htmlParts.push(`
-          <div class="msg-user-wrap">
+          <div class="msg-user-wrap${enterCls}">
             <div class="msg-user-bubble">
               <div class="msg-user-text">${escapeHtml(stripPreferenceTag(msg.content))}</div>
               <div class="msg-user-meta">
@@ -2301,7 +2369,7 @@
       const canContinueInterrupted = !isStreamingMsg && !canResumeCodex && (msg.status === 'interrupted' || msg.status === 'cancelled');
 
       htmlParts.push(`
-        <article class="agent-turn chat-turn ${isStreamingMsg ? 'is-streaming' : ''}">
+        <article class="agent-turn chat-turn ${isStreamingMsg ? 'is-streaming' : ''}${enterCls}">
           <header class="agent-turn-head">
             <div class="agent-identity">
               <span class="agent-avatar ${avatarCls} ${isStreamingMsg ? 'is-orb' : ''}">${isStreamingMsg ? '<svg class="thinking-orb" width="16" height="16" viewBox="0 0 18 18" data-orb-family="ai" data-orb-state="ai-solving" data-orb-variant="ai" data-orb-size="16" aria-hidden="true"></svg>' : escapeHtml(glyph)}</span>
@@ -2338,7 +2406,7 @@
     const prevScrollTop = vp ? vp.scrollTop : 0;
 
     const isActive = run.status === 'running' || run.status === 'awaiting_approval';
-    el('btnCancelRun').classList.toggle('hidden', !isActive);
+    el('composerRunControls').classList.toggle('hidden', !isActive);
     el('sendCtaGroup').classList.toggle('hidden', isActive);
     el('composerShell').classList.toggle('is-streaming', run.status === 'running');
     syncLiveSteerUi(run);
@@ -2463,7 +2531,7 @@
             <input type="text" id="inlineGateFeedback" class="text-input" placeholder="如方向有偏，填写打回意见让 Gemini 重规划..." />
             <button type="button" class="btn-secondary-sm" id="btnInlineReplan">打回重规划</button>
             <button type="button" class="btn-danger-sm" id="btnInlineAbort">中止</button>
-            <button type="button" class="btn-primary-sm" id="btnInlineApprove">拍板放行 · 派发 Codex</button>
+            <button type="button" class="btn-primary" id="btnInlineApprove">拍板放行 · 派发 Codex</button>
           </div>
         </section>`);
     }
@@ -2814,6 +2882,9 @@
       gateButtons.forEach((b) => { b.disabled = busy; });
     };
 
+    const activeGateId = run.gate?.gateId || '';
+    const activeGateRevision = run.gate?.revision;
+
     const btnApprove = el('btnInlineApprove');
     if (btnApprove) {
       btnApprove.addEventListener('click', async () => {
@@ -2823,7 +2894,7 @@
           const spec = el('inlineGateEditor')?.value || '';
           await api(`/api/runs/${encodeURIComponent(run.id)}/approve`, {
             method: 'POST',
-            body: JSON.stringify({ action: 'approve', spec }),
+            body: JSON.stringify({ action: 'approve', gateId: activeGateId, revision: activeGateRevision, spec }),
           });
           appState.gateDirtyText = null;
           showToast('已拍板放行，正在派发 Codex 施工');
@@ -2843,7 +2914,7 @@
           const fb = el('inlineGateFeedback')?.value.trim() || '';
           await api(`/api/runs/${encodeURIComponent(run.id)}/approve`, {
             method: 'POST',
-            body: JSON.stringify({ action: 'replan', feedback: fb }),
+            body: JSON.stringify({ action: 'replan', gateId: activeGateId, revision: activeGateRevision, feedback: fb }),
           });
           appState.gateDirtyText = null;
           showToast('已打回 Gemini 重新规划');
@@ -2860,7 +2931,10 @@
         if (btnAbort.disabled) return;
         setGateBusy(true);
         try {
-          await api(`/api/runs/${encodeURIComponent(run.id)}/cancel`, { method: 'POST' });
+          await api(`/api/runs/${encodeURIComponent(run.id)}/approve`, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'abort', gateId: activeGateId, revision: activeGateRevision }),
+          });
           appState.gateDirtyText = null;
           showToast('已中止任务');
         } catch (err) {
@@ -2878,7 +2952,7 @@
         try {
           await api(`/api/runs/${encodeURIComponent(run.id)}/approve`, {
             method: 'POST',
-            body: JSON.stringify({ action: 'override' }),
+            body: JSON.stringify({ action: 'override', gateId: activeGateId, revision: activeGateRevision }),
           });
           showToast('已人工强制放行，进入 Gemini 最终汇报');
         } catch (err) {
@@ -2896,7 +2970,7 @@
         try {
           await api(`/api/runs/${encodeURIComponent(run.id)}/approve`, {
             method: 'POST',
-            body: JSON.stringify({ action: 'abort' }),
+            body: JSON.stringify({ action: 'abort', gateId: activeGateId, revision: activeGateRevision }),
           });
           showToast('已停止并保持门禁拦截');
         } catch (err) {
@@ -3408,6 +3482,7 @@
     });
     el('inspectorDiffBox').classList.toggle('hidden', tab !== 'diff');
     el('inspectorReviewBox').classList.toggle('hidden', tab !== 'review');
+    el('inspectorDeliveryBox')?.classList.toggle('hidden', tab !== 'delivery');
     el('inspectorPreviewBox')?.classList.toggle('hidden', tab !== 'preview');
     el('inspectorRunsBox')?.classList.toggle('hidden', tab !== 'runs');
     el('inspectorEventsBox').classList.toggle('hidden', tab !== 'events');
@@ -3462,10 +3537,511 @@
     });
   }
 
+  function normalizeWorkspaceRuleKey(wsDir) {
+    return String(wsDir || '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  }
+
+  function getWorkspaceRuleMap(wsDir, create = false) {
+    const key = normalizeWorkspaceRuleKey(wsDir);
+    if (!key) return null;
+    let map = appState.selectedRulesByWorkspace.get(key);
+    if (!map && create) {
+      map = new Map();
+      appState.selectedRulesByWorkspace.set(key, map);
+    }
+    return map || null;
+  }
+
+  function getSelectedRulesForWorkspace(wsDir) {
+    const cleanWs = String(wsDir || '').trim();
+    const map = getWorkspaceRuleMap(cleanWs, false);
+    if (!map || map.size === 0) return [];
+    return Array.from(map.entries())
+      .filter(([, sha256]) => typeof sha256 === 'string' && /^[0-9a-f]{64}$/i.test(sha256))
+      .map(([relPath, sha256]) => ({ relPath, sha256, workspaceDir: cleanWs }));
+  }
+
+  function buildDeliveryCacheKey(run) {
+    if (!run) return '';
+    const d = run.delivery || {};
+    return [
+      run.id,
+      run.status || '',
+      run.activeStage || '',
+      run.reviewRound || 0,
+      run.reviewVerdict?.passed === true ? '1' : run.reviewVerdict?.passed === false ? '0' : '-',
+      d.reviewedTreeOid || '',
+      d.candidateTreeOid || '',
+      d.commitSha || '',
+      d.pushedSha || '',
+      d.prUrl || '',
+    ].join('|');
+  }
+
+  function notifySkippedRuleInjection(ruleInjection) {
+    if (!ruleInjection || typeof ruleInjection !== 'object') return;
+    const notes = [];
+    if (Array.isArray(ruleInjection.skippedChanged) && ruleInjection.skippedChanged.length > 0) {
+      notes.push(`预览后变更已跳过：${ruleInjection.skippedChanged.map((x) => x.relPath).join(', ')}`);
+    }
+    if (Array.isArray(ruleInjection.skippedOverBudget) && ruleInjection.skippedOverBudget.length > 0) {
+      notes.push(`超出 24KB 预算已跳过：${ruleInjection.skippedOverBudget.map((x) => x.relPath).join(', ')}`);
+    }
+    if (Array.isArray(ruleInjection.skippedUnpinned) && ruleInjection.skippedUnpinned.length > 0) {
+      notes.push(`缺少内容快照哈希已跳过：${ruleInjection.skippedUnpinned.join(', ')}`);
+    }
+    if (Array.isArray(ruleInjection.skippedWrongWorkspace) && ruleInjection.skippedWrongWorkspace.length > 0) {
+      notes.push(`工作区不匹配已跳过：${ruleInjection.skippedWrongWorkspace.join(', ')}`);
+    }
+    if (notes.length > 0) {
+      showToast(`仓库规则提示：${notes.join('；')}`);
+    }
+  }
+
+  async function refreshDeliveryAndRules(run, force = false) {
+    const wsDir = (run?.workspaceDir || el('inputWorkspace')?.value || '').trim();
+    if (wsDir && (force || appState.repoRulesCache.dir !== wsDir)) {
+      try {
+        const rulesRes = await api(`/api/workspace/rules?dir=${encodeURIComponent(wsDir)}`);
+        appState.repoRulesCache = { dir: wsDir, rules: rulesRes.rules || [] };
+      } catch {
+        appState.repoRulesCache = { dir: wsDir, rules: [] };
+      }
+    }
+    if (run && !appState.localRuns.has(run.id)) {
+      const cacheKey = buildDeliveryCacheKey(run);
+      const cachedDeliv = appState.deliveryStatusCache.get(run.id);
+      if (force || !cachedDeliv || cachedDeliv.key !== cacheKey) {
+        appState.deliveryRefreshingRunId = run.id;
+        if (appState.inspectorOpen && appState.inspectorTab === 'delivery') {
+          renderDeliveryInspector(appState.currentRun);
+        }
+        try {
+          const st = await api(`/api/runs/${encodeURIComponent(run.id)}/delivery`);
+          appState.deliveryStatusCache.set(run.id, { key: cacheKey, data: st });
+        } catch (err) {
+          appState.deliveryStatusCache.set(run.id, {
+            key: cacheKey,
+            data: {
+              ok: false,
+              liveCaptureOk: false,
+              liveCaptureError: err?.message || '无法采集当前候选树，核验不可用',
+              isGitRepo: Boolean(run.isGitRepo),
+              liveTreeOid: null,
+              treeVerified: false,
+              treeDrift: false,
+              delivery: run.delivery || {},
+            },
+          });
+        } finally {
+          if (appState.deliveryRefreshingRunId === run.id) {
+            appState.deliveryRefreshingRunId = '';
+          }
+        }
+      }
+      const cachedHo = appState.handoffCache.get(run.id);
+      if (force || !cachedHo || cachedHo.key !== cacheKey) {
+        try {
+          const ho = await api(`/api/runs/${encodeURIComponent(run.id)}/handoff?maxBytes=16000`);
+          appState.handoffCache.set(run.id, { key: cacheKey, data: ho });
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (appState.inspectorOpen && appState.inspectorTab === 'delivery') {
+      renderDeliveryInspector(appState.currentRun);
+    }
+  }
+
+  function renderDeliveryInspector(run) {
+    const box = el('inspectorDeliveryBox');
+    if (!box) return;
+
+    const wsDir = (run?.workspaceDir || el('inputWorkspace')?.value || '').trim();
+    const rules = appState.repoRulesCache.dir === wsDir ? appState.repoRulesCache.rules : [];
+    const wsRuleMap = getWorkspaceRuleMap(wsDir, false);
+    const rulesHtml =
+      rules.length === 0
+        ? '<div class="mono-xs">当前工作目录未检出 AGENTS.md / CLAUDE.md / GEMINI.md 规则文件。</div>'
+        : rules
+            .map((r) => {
+              const pinnedSha = wsRuleMap ? wsRuleMap.get(r.relPath) : undefined;
+              const checked = pinnedSha !== undefined;
+              const shaChanged = Boolean(checked && pinnedSha && r.sha256 && pinnedSha.toLowerCase() !== String(r.sha256).toLowerCase());
+              const consumers = (r.nativeConsumers || []).length
+                ? `CLI 原生读取: ${r.nativeConsumers.join('/')}`
+                : '通用规则';
+              return `
+                <div class="deliv-rule-row">
+                  <label class="deliv-rule-label" title="勾选后按当前工作区与内容快照哈希锁定，仅在调用 HTTP REST API 模型时注入">
+                    <input type="checkbox" class="control-check" data-rule-rel="${escapeHtml(r.relPath)}" data-rule-sha="${escapeHtml(r.sha256 || '')}" ${checked ? 'checked' : ''} />
+                    <span class="mono">${escapeHtml(r.relPath)}</span>
+                  </label>
+                  <span class="deliv-rule-meta mono-xs">
+                    ${shaChanged ? '<span class="deliv-pill is-warn">内容已变，请重勾确认</span>' : ''}
+                    <span>${escapeHtml(consumers)}</span>
+                    <span>·</span>
+                    <span>${r.sizeBytes}B</span>
+                    <span>·</span>
+                    <span>#${escapeHtml((r.sha256 || '').slice(0, 8))}</span>
+                  </span>
+                </div>`;
+            })
+            .join('');
+
+    if (!run || appState.localRuns.has(run.id)) {
+      box.innerHTML = `
+        <div class="deliv-section">
+          <div class="deliv-sec-head">
+            <span class="section-cap mono-label">DELIVERY LEDGER · 变更与门禁台账</span>
+            <button type="button" class="btn-ghost control-compact" id="btnDelivRefreshEmpty">刷新规则</button>
+          </div>
+          <div class="mono-xs">选择或启动一条协同运行记录后，这里可查看已批准契约、审查树 OID、一键本地 Commit / Draft PR 与 16KB 跨模型交接包。</div>
+        </div>
+        <div class="deliv-section">
+          <div class="deliv-sec-head">
+            <span class="section-cap mono-label">REPO RULES · 仓库规则作用域预览（${rules.length}）</span>
+            <span class="mono-xs">勾选仅注入 HTTP API</span>
+          </div>
+          <div>${rulesHtml}</div>
+        </div>`;
+      box.querySelector('#btnDelivRefreshEmpty')?.addEventListener('click', () => refreshDeliveryAndRules(null, true));
+      box.querySelectorAll('[data-rule-rel]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const map = getWorkspaceRuleMap(wsDir, true);
+          if (!map) return;
+          if (chk.checked) map.set(chk.dataset.ruleRel, chk.dataset.ruleSha || '');
+          else map.delete(chk.dataset.ruleRel);
+        });
+      });
+      return;
+    }
+
+    const cacheKey = buildDeliveryCacheKey(run);
+    const cachedDelivEntry = appState.deliveryStatusCache.get(run.id);
+    if (!cachedDelivEntry || cachedDelivEntry.key !== cacheKey) {
+      // Trigger async invalidation refresh if run status or tree OIDs changed since last render
+      if (!appState._delivRefreshPending || appState._delivRefreshPending !== cacheKey) {
+        appState._delivRefreshPending = cacheKey;
+        void refreshDeliveryAndRules(run, true).finally(() => {
+          if (appState._delivRefreshPending === cacheKey) appState._delivRefreshPending = '';
+        });
+      }
+    }
+    const isRefreshingLive = appState.deliveryRefreshingRunId === run.id;
+    const st = !isRefreshingLive && cachedDelivEntry?.key === cacheKey ? cachedDelivEntry.data : null;
+    const d = st?.delivery || run.delivery || {};
+    const approved = run.approvedContract || null;
+    const cachedHoEntry = appState.handoffCache.get(run.id);
+    const ho = cachedHoEntry?.key === cacheKey ? cachedHoEntry.data : cachedHoEntry?.data || null;
+
+    const baseInfo = d.baseCommit
+      ? `${d.baseBranch || 'detached'} @ ${d.baseCommit.slice(0, 8)}`
+      : (run.branch || '非 Git 仓库');
+    const targetBranch = d.committedBranch || d.taskBranch || `tenon/${run.id.slice(0, 20)}`;
+
+    const liveCaptureFailed = Boolean(st && st.liveCaptureOk === false && st.isGitRepo);
+    const liveStatusReady = Boolean(st && st.ok === true && st.liveCaptureOk === true);
+    const liveTree = liveStatusReady ? (st.liveTreeOid || '') : '';
+    const revTree = d.reviewedTreeOid || '';
+    const treeDrift = Boolean(st?.treeDrift);
+    const reviewBlocked = Boolean(
+      st?.reviewBlocked ||
+      run.status === 'blocked' ||
+      (run.reviewVerdict && run.reviewVerdict.passed === false && !d.reviewOverridden)
+    );
+    const safePrUrl = d.prUrl && /^https?:\/\//i.test(String(d.prUrl).trim()) ? String(d.prUrl).trim() : '';
+
+    let treeBadgeHtml = '<span class="deliv-pill">待生成</span>';
+    if (liveCaptureFailed) {
+      treeBadgeHtml = `<span class="deliv-pill is-err" title="${escapeHtml(st.liveCaptureError || '')}">CAPTURE FAILED · 核验不可用</span>`;
+    } else if (!st && run.isGitRepo) {
+      treeBadgeHtml = '<span class="deliv-pill">核验中…</span>';
+    } else if (reviewBlocked) {
+      treeBadgeHtml = '<span class="deliv-pill is-err">BLOCKED · 审查拦截未放行</span>';
+    } else if (treeDrift) {
+      treeBadgeHtml = '<span class="deliv-pill is-err">TREE DRIFT · 审查后已变更</span>';
+    } else if (revTree && d.reviewOverridden) {
+      treeBadgeHtml = '<span class="deliv-pill is-warn">OVERRIDE · 人工强制放行</span>';
+    } else if (liveStatusReady && st.treeVerified === true && revTree && liveTree && revTree === liveTree) {
+      treeBadgeHtml = '<span class="deliv-pill is-ok">VERIFIED · 树指纹一致</span>';
+    } else if (liveTree) {
+      treeBadgeHtml = '<span class="deliv-pill is-warn">UNREVIEWED · 尚未过审</span>';
+    }
+
+    const defaultMsg = st?.suggestedCommitMessage || d.commitMessage || `feat: ${stripPreferenceTag(run.title).slice(0, 56)}\n\nTENON-Run: ${run.id}`;
+    const canRetrySummary = run.mode === 'full-pipeline' && run.status === 'completed' && (Boolean(run.gemini?.error) || !run.gemini?.summaryText);
+    const hoUsed = ho?.packet?.budget?.usedBytes || 0;
+    const hoMax = ho?.packet?.budget?.maxBytes || 16000;
+    const hoOmittedTurns = ho?.packet?.omissions?.omittedTurnCount || 0;
+
+    const canRecoverSnapshot = Boolean(d.commitSha || d.reviewedTreeOid || d.candidateTreeOid);
+    const recoveries = Array.isArray(d.recoveries) ? d.recoveries : [];
+    const recoveriesHtml = recoveries.length > 0
+      ? `<div class="deliv-ledger-rows">
+          ${recoveries.slice(0, 3).map((rec) => `
+            <div class="deliv-row">
+              <span class="deliv-row-k mono-xs">恢复工作树 (${escapeHtml(rec.resolvedTarget || 'auto')})</span>
+              <span class="deliv-row-v mono-xs">
+                <span>${escapeHtml(rec.branch || '')}</span>
+                <button type="button" class="btn-ghost control-compact" data-copy-rec-path="${escapeHtml(rec.worktreePath || '')}">复制路径</button>
+              </span>
+            </div>`).join('')}
+        </div>`
+      : '';
+
+    box.innerHTML = `
+      <div class="deliv-section">
+        <div class="deliv-sec-head">
+          <span class="section-cap mono-label">DELIVERY LEDGER · 契约与树指纹台账</span>
+          <button type="button" class="btn-ghost control-compact" id="btnDelivRefresh">刷新核验</button>
+        </div>
+        <div class="deliv-ledger-rows">
+          <div class="deliv-row">
+            <span class="deliv-row-k">基准与任务分支</span>
+            <span class="deliv-row-v mono-xs">${escapeHtml(baseInfo)} → <strong>${escapeHtml(targetBranch)}</strong></span>
+          </div>
+          <div class="deliv-row">
+            <span class="deliv-row-k">当时批准契约</span>
+            <span class="deliv-row-v mono-xs">
+              ${
+                approved?.text
+                  ? `<span>${escapeHtml(approved.gateId || 'auto')} · #${escapeHtml(approved.sha256 || '')}${approved.editedByHuman ? ' (已手改)' : ''}</span>
+                     <button type="button" class="btn-ghost control-compact" id="btnToggleApprovedSpec">${appState.deliveryExpanded.contract ? '收起' : '查看'}</button>`
+                  : '<span>未启用拍板闸门 / 自由对话</span>'
+              }
+            </span>
+          </div>
+          ${
+            approved?.text && appState.deliveryExpanded.contract
+              ? `<pre class="deliv-pre-drawer">${escapeHtml(approved.text)}</pre>`
+              : ''
+          }
+          <div class="deliv-row">
+            <span class="deliv-row-k">审查覆盖树 OID</span>
+            <span class="deliv-row-v mono-xs">
+              <span>${revTree ? `rev:${escapeHtml(revTree.slice(0, 10))}` : '无'} / live:${liveCaptureFailed ? '采集失败' : (liveTree ? escapeHtml(liveTree.slice(0, 10)) : '无')}</span>
+              ${treeBadgeHtml}
+            </span>
+          </div>
+          ${
+            liveCaptureFailed && st?.liveCaptureError
+              ? `<div class="deliv-row"><span class="deliv-row-k">核验异常</span><span class="deliv-row-v mono-xs" style="color:var(--danger)">${escapeHtml(st.liveCaptureError)}</span></div>`
+              : ''
+          }
+          <div class="deliv-row">
+            <span class="deliv-row-k">最终交付 Commit</span>
+            <span class="deliv-row-v mono-xs">
+              ${
+                d.commitSha
+                  ? `<span class="deliv-pill is-ok">${escapeHtml(d.commitSha.slice(0, 10))}</span>`
+                  : '<span>尚未提交</span>'
+              }
+              ${
+                safePrUrl
+                  ? `<a href="${escapeHtml(safePrUrl)}" target="_blank" rel="noopener noreferrer" class="mono-xs">PR #${escapeHtml(String(d.prNumber || 'Draft'))}</a>`
+                  : ''
+              }
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="deliv-section">
+        <div class="deliv-sec-head">
+          <span class="section-cap mono-label">GIT DELIVERY · 任务分支本地提交与 PR</span>
+          <span class="mono-xs">${(st?.liveFiles || d.candidateFiles || []).length} 项候选文件</span>
+        </div>
+        <textarea id="delivCommitMsg" class="deliv-commit-box" rows="3" placeholder="输入 Git Commit 提交说明">${escapeHtml(defaultMsg)}</textarea>
+        ${
+          (treeDrift || reviewBlocked) && liveTree
+            ? `<label class="deliv-rule-label mono-xs">
+                 <input type="checkbox" class="control-check" id="chkAllowTreeDrift" data-confirmed-tree="${escapeHtml(liveTree)}" />
+                 <span>${reviewBlocked ? `我已知晓当前变更被审查门禁拦截，确认强制放行快照 #${escapeHtml(liveTree.slice(0, 10))} 并提交` : `我已知晓代码在审查后被修改，确认放行当前快照 #${escapeHtml(liveTree.slice(0, 10))} 并提交`}</span>
+               </label>`
+            : ''
+        }
+        <div class="deliv-actions-row">
+          <button type="button" class="btn-primary-sm" id="btnDelivCommit">${d.commitSha && !treeDrift ? '核验幂等 Commit' : '提交到任务分支 (Commit)'}</button>
+          ${
+            d.commitSha
+              ? `<button type="button" class="btn-secondary-sm" id="btnDelivPush">${d.pushedAt ? '重新推送 (Push)' : '推送分支 (Push)'}</button>
+                 <button type="button" class="btn-secondary-sm" id="btnDelivPr">${d.prUrl ? '核验 Draft PR' : '创建 Draft PR'}</button>`
+              : ''
+          }
+          ${canRecoverSnapshot ? '<button type="button" class="btn-ghost control-compact" id="btnRecoverWorktree">从快照新建恢复工作树</button>' : ''}
+          ${canRetrySummary ? '<button type="button" class="btn-ghost control-compact" id="btnRetryStage05">重试 05 汇报</button>' : ''}
+        </div>
+        ${recoveriesHtml}
+      </div>
+
+      <div class="deliv-section">
+        <div class="deliv-sec-head">
+          <span class="section-cap mono-label">PORTABLE HANDOFF · 跨模型定额交接包</span>
+          <span class="mono-xs">${hoUsed.toLocaleString()} / ${hoMax.toLocaleString()} B（估算 ~${ho?.packet?.budget?.estimatedTokens || 0} tok${hoOmittedTurns ? ` · 省略旧对话 ${hoOmittedTurns} 轮` : ''}）</span>
+        </div>
+        <div class="deliv-actions-row">
+          <button type="button" class="btn-secondary-sm" id="btnToggleHandoffPreview">${appState.deliveryExpanded.handoff ? '收起交接包预览' : '预览送入下游模型内容'}</button>
+          <button type="button" class="btn-ghost control-compact" id="btnCopyHandoffMd">复制交接包</button>
+        </div>
+        ${
+          appState.deliveryExpanded.handoff && ho?.markdown
+            ? `<pre class="deliv-pre-drawer">${escapeHtml(ho.markdown)}</pre>`
+            : ''
+        }
+      </div>
+
+      <div class="deliv-section">
+        <div class="deliv-sec-head">
+          <span class="section-cap mono-label">REPO RULES · 仓库规则作用域预览（${rules.length}）</span>
+          <span class="mono-xs">勾选仅注入 HTTP API</span>
+        </div>
+        <div>${rulesHtml}</div>
+      </div>`;
+
+    box.querySelector('#btnDelivRefresh')?.addEventListener('click', () => refreshDeliveryAndRules(run, true));
+    box.querySelector('#btnToggleApprovedSpec')?.addEventListener('click', () => {
+      appState.deliveryExpanded.contract = !appState.deliveryExpanded.contract;
+      renderDeliveryInspector(run);
+    });
+    box.querySelector('#btnToggleHandoffPreview')?.addEventListener('click', async () => {
+      appState.deliveryExpanded.handoff = !appState.deliveryExpanded.handoff;
+      if (appState.deliveryExpanded.handoff && !appState.handoffCache.has(run.id)) {
+        await refreshDeliveryAndRules(run, true);
+      } else {
+        renderDeliveryInspector(run);
+      }
+    });
+    box.querySelector('#btnCopyHandoffMd')?.addEventListener('click', async () => {
+      if (!appState.handoffCache.has(run.id)) {
+        await refreshDeliveryAndRules(run, true);
+      }
+      const latestHo = appState.handoffCache.get(run.id)?.data;
+      copyText(latestHo?.markdown || '', '已复制 16KB 定额交接包');
+    });
+
+    box.querySelectorAll('[data-rule-rel]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const map = getWorkspaceRuleMap(wsDir, true);
+        if (!map) return;
+        if (chk.checked) map.set(chk.dataset.ruleRel, chk.dataset.ruleSha || '');
+        else map.delete(chk.dataset.ruleRel);
+        renderDeliveryInspector(run);
+      });
+    });
+
+    box.querySelector('#btnDelivCommit')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const msg = box.querySelector('#delivCommitMsg')?.value || '';
+        const driftChk = box.querySelector('#chkAllowTreeDrift');
+        const allowUnreviewedDrift = Boolean(driftChk?.checked);
+        const confirmedTreeOid = allowUnreviewedDrift ? String(driftChk?.dataset.confirmedTree || '').trim() : '';
+        const res = await api(`/api/runs/${encodeURIComponent(run.id)}/deliver`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'commit', message: msg, allowUnreviewedDrift, confirmedTreeOid }),
+        });
+        if (res.run) appState.currentRun = res.run;
+        showToast(
+          res.idempotent
+            ? `幂等核验通过：复用已有提交 ${res.commitSha.slice(0, 8)} (${res.branch})`
+            : `已提交到任务分支 ${res.branch} (${res.commitSha.slice(0, 8)})`
+        );
+        await refreshDeliveryAndRules(appState.currentRun, true);
+      } catch (err) {
+        showToast(`提交拦截: ${err.message}`);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+
+    box.querySelector('#btnDelivPush')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api(`/api/runs/${encodeURIComponent(run.id)}/deliver`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'push' }),
+        });
+        if (res.run) appState.currentRun = res.run;
+        showToast(`已推送任务分支 ${res.branch} 到 ${res.remote}`);
+        await refreshDeliveryAndRules(appState.currentRun, true);
+      } catch (err) {
+        showToast(`推送失败: ${err.message}`);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+
+    box.querySelector('#btnDelivPr')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api(`/api/runs/${encodeURIComponent(run.id)}/deliver`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'pr' }),
+        });
+        if (res.run) appState.currentRun = res.run;
+        showToast(res.idempotent ? `已关联已有 Draft PR` : `已创建 GitHub Draft PR`);
+        await refreshDeliveryAndRules(appState.currentRun, true);
+      } catch (err) {
+        showToast(`创建 PR 失败: ${err.message}`);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+
+    box.querySelector('#btnRecoverWorktree')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api(`/api/runs/${encodeURIComponent(run.id)}/recover-worktree`, {
+          method: 'POST',
+          body: JSON.stringify({ target: 'auto' }),
+        });
+        if (res.run) appState.currentRun = res.run;
+        showToast(`已创建隔离恢复工作树：${res.branch}（${res.worktreePath}）`);
+        renderDeliveryInspector(appState.currentRun);
+      } catch (err) {
+        showToast(`恢复工作树失败: ${err.message}`);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+
+    box.querySelectorAll('[data-copy-rec-path]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        copyText(btn.dataset.copyRecPath || '', '已复制恢复工作树路径');
+      });
+    });
+
+    box.querySelector('#btnRetryStage05')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api(`/api/runs/${encodeURIComponent(run.id)}/retry-summary`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        if (res.run) attachToRun(res.run);
+        showToast(res.ok ? '已重新生成阶段 05 交付汇报' : `汇报重试未完成: ${res.error || ''}`);
+      } catch (err) {
+        showToast(`重试汇报失败: ${err.message}`);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
+      }
+    });
+  }
+
   function renderInspectorContent(run) {
     if (appState.inspectorTab === 'diff') {
       const diffText = run ? (run.codex?.diff || '') : appState.standaloneDiff;
       renderDiffViewer(el('inspectorDiffBox'), diffText);
+    } else if (appState.inspectorTab === 'delivery') {
+      renderDeliveryInspector(run);
+      void refreshDeliveryAndRules(run, true);
     } else if (appState.inspectorTab === 'review') {
       const box = el('inspectorReviewBox');
       const v = run?.reviewVerdict;
@@ -3519,10 +4095,16 @@
       } else {
         box.innerHTML = events
           .slice(-150)
-          .map((e) => {
+          .map((e, index, visibleEvents) => {
             const t = e.ts ? new Date(e.ts).toTimeString().slice(0, 8) : '--:--:--';
             const msg = e.text || e.command || e.status || e.kind || '';
-            return `<div class="event-row"><span class="event-time">${t}</span><span class="event-src">${escapeHtml(e.source || 'sys')}</span><span class="event-msg">${escapeHtml(msg)}</span></div>`;
+            const line = events.length - visibleEvents.length + index + 1;
+            return `<div class="event-row" data-kind="${escapeHtml(e.kind)}" data-status="${escapeHtml(e.status)}">
+              <span class="event-number" aria-hidden="true">${line}</span>
+              <span class="event-time">${t}</span>
+              <span class="event-src">${escapeHtml(e.source || 'sys')}</span>
+              <span class="event-msg">${escapeHtml(msg)}</span>
+            </div>`;
           })
           .join('');
       }
@@ -3637,6 +4219,7 @@
       useWorktree: el('chkWorktree').checked,
       allowCodexNetwork: Boolean(el('chkCodexNetwork')?.checked),
       timeoutMode: el('selectTimeoutMode')?.value || 'none',
+      selectedRulePaths: getSelectedRulesForWorkspace(el('inputWorkspace').value.trim()),
       resumeThreadId: isInPlaceResume
         ? appState.resumeThreadId
         : (mode === 'codex-exec' ? appState.resumeThreadId : ''),
@@ -3886,6 +4469,11 @@
         const item = JSON.parse(ev.data);
         if (appState.currentRun && appState.currentRun.id === runId) {
           appState.currentRun.events = appState.currentRun.events || [];
+          // Deduplicate replayed SSE events by monotonic `seq` (already present in initial `state` snapshot)
+          if (Number.isInteger(item?.seq)) {
+            const exists = appState.currentRun.events.some((e) => e && e.seq === item.seq);
+            if (exists) return;
+          }
           appState.currentRun.events.push(item);
           if (appState.inspectorOpen && appState.inspectorTab === 'events') {
             renderInspectorContent(appState.currentRun);
@@ -3894,6 +4482,19 @@
       } catch {
         // Ignore malformed event payload
       }
+    });
+
+    es.addEventListener('replay_gap', () => {
+      if (appState.activeStream !== es || appState.currentRun?.id !== runId) return;
+      api(`/api/runs/${encodeURIComponent(runId)}`)
+        .then((res) => {
+          if (res?.run && appState.currentRun?.id === runId) {
+            appState.currentRun = res.run;
+            renderConversationThread(res.run);
+            if (appState.inspectorOpen) renderInspectorContent(res.run);
+          }
+        })
+        .catch(() => {});
     });
 
     es.onerror = () => {
@@ -4358,7 +4959,7 @@
 
     menu.innerHTML = `
       <div class="picker-menu-top">
-        <input type="text" class="picker-search" id="inputGeminiSearch" placeholder="搜索本机 Gemini 或外部 Agent / API..." value="${escapeHtml(appState.geminiSearch)}" autocomplete="off" />
+        <input type="text" class="picker-search text-input" id="inputGeminiSearch" placeholder="搜索本机 Gemini 或外部 Agent / API..." value="${escapeHtml(appState.geminiSearch)}" autocomplete="off" />
         <button type="button" class="link-btn" id="btnPickerRefreshGemini">刷新</button>
       </div>
       <div class="picker-list-body">${listHtml}</div>
@@ -4436,7 +5037,7 @@
       <div class="picker-group-label">CODEX EXECUTION MODEL · 施工引擎</div>
       ${optsHtml}
       <div class="picker-custom-row">
-        <input type="text" class="picker-search mono" id="inputCustomCodex" placeholder="自定义模型名，如 gpt-5.4" autocomplete="off" />
+        <input type="text" class="picker-search mono text-input" id="inputCustomCodex" placeholder="自定义模型名，如 gpt-5.4" autocomplete="off" />
         <button type="button" class="btn-primary-sm" id="btnApplyCustomCodex">应用</button>
       </div>`;
 
@@ -4611,13 +5212,19 @@
       onLoadWorkflows: () => api('/api/workflows'),
       onSaveDraft: async (payload, saveOpts = {}) => {
         const res = await fetch('/api/workflows/draft', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          method: 'PUT',
+          headers: buildApiHeaders(),
           body: JSON.stringify(payload),
           keepalive: Boolean(saveOpts.keepalive),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `保存草稿失败 (${res.status})`);
+        if (!res.ok) {
+          const err = new Error(data.error || `保存草稿失败 (${res.status})`);
+          err.status = res.status;
+          err.code = data.code || '';
+          err.data = data;
+          throw err;
+        }
         return data;
       },
       onSaveNamedWorkflow: (payload) =>
@@ -4635,20 +5242,23 @@
           method: 'DELETE',
         }),
       onRunProviderNode: async (providerId, model, promptText, node, signal) => {
+        const activeWs = el('inputWorkspace')?.value.trim() || '';
         const res = await fetch('/api/providers/run', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildApiHeaders(),
           signal,
           body: JSON.stringify({
             providerId,
             model,
             prompt: promptText,
             systemPrompt: `你正在 TENON 多 Agent 节点画布中执行节点「${node?.title || '外部模型'}」。请用结构化中文直接输出可执行交付结果。`,
-            cwd: el('inputWorkspace')?.value.trim() || '',
+            cwd: activeWs,
+            selectedRulePaths: getSelectedRulesForWorkspace(activeWs),
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || `外部模型调用失败 (${res.status})`);
+        notifySkippedRuleInjection(data.ruleInjection);
         return data;
       },
       onRunCanvasNode: async ({ node, model, prompt, systemPrompt, signal }) => {
@@ -4656,9 +5266,10 @@
         const cliEffort = window.ConduitEffortSlider
           ? window.ConduitEffortSlider.toCodexCliEffort(rawEffort)
           : rawEffort;
+        const activeWs = el('inputWorkspace')?.value.trim() || '';
         const res = await fetch('/api/canvas/node-run', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildApiHeaders(),
           signal,
           body: JSON.stringify({
             nodeKind: node?.kind || 'summary-card',
@@ -4667,16 +5278,18 @@
             fallbackGeminiModel: el('selectGeminiModel')?.value || 'gemini-4-neon-high',
             prompt,
             systemPrompt: systemPrompt || '',
-            cwd: el('inputWorkspace')?.value.trim() || '',
+            cwd: activeWs,
             codexEffort: cliEffort,
             sandbox: el('selectSandbox')?.value || 'workspace-write',
             codexHome: el('selectCodexHome')?.value || '',
             allowCodexNetwork: Boolean(el('chkCodexNetwork')?.checked),
             timeoutMode: el('selectTimeoutMode')?.value || 'none',
+            selectedRulePaths: getSelectedRulesForWorkspace(activeWs),
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || `节点运行失败 (${res.status})`);
+        notifySkippedRuleInjection(data.ruleInjection);
         return data;
       },
       onPresetChange: (presetName) => {
@@ -4761,7 +5374,11 @@
 
   async function loadProviders(refresh = false) {
     try {
-      const data = await api(`/api/providers${refresh ? '?refresh=1' : ''}`);
+      const qs = new URLSearchParams();
+      if (refresh) qs.set('refresh', '1');
+      if (appState.disableLocalProbe) qs.set('localProbe', '0');
+      const suffix = qs.toString() ? `?${qs.toString()}` : '';
+      const data = await api(`/api/providers${suffix}`);
       appState.providers = data.providers || [];
       appState.localAgents = data.localAgents || { clis: [], services: [] };
       appState.providerPresets = data.presets || [];
@@ -4791,7 +5408,37 @@
       providers: appState.providers,
       localAgents: appState.localAgents,
       presets: appState.providerPresets,
+      disableLocalProbe: appState.disableLocalProbe,
     });
+  }
+
+  async function clearAllProviderSecrets() {
+    try {
+      const data = await api('/api/providers/clear-secrets', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      appState.providers = data.providers || [];
+      renderSettingsProviders();
+      showToast(`已清除 ${data.clearedCount || 0} 项已存密钥`);
+    } catch (err) {
+      showToast(`清除密钥失败: ${err.message}`);
+    }
+  }
+
+  function toggleLocalProbe() {
+    appState.disableLocalProbe = !appState.disableLocalProbe;
+    try {
+      localStorage.setItem('tenon_disable_local_probe', appState.disableLocalProbe ? '1' : '0');
+    } catch {
+      // Ignore storage quota
+    }
+    loadProviders(!appState.disableLocalProbe);
+    showToast(
+      appState.disableLocalProbe
+        ? '已关闭本机 CLI 与本地端口自动探测'
+        : '已开启本机 CLI 与本地端口自动探测'
+    );
   }
 
   async function saveProviderConfig(payload) {
@@ -5117,8 +5764,8 @@
     }
   }
 
-  function formatSourceLabel(src, activeAgent) {
-    if (src === 'codex') return activeAgent ? 'CODEX 活跃' : 'CODEX';
+  function formatSourceLabel(src) {
+    if (src === 'codex') return 'CODEX';
     if (src === 'claude') return 'CLAUDE';
     if (src === 'gemini') return 'GEMINI';
     if (src === 'tenon') return 'TENON';
@@ -5202,7 +5849,8 @@
       const srcHtml = displaySources
         .map((src) => {
           const isLive = Boolean(w.activeAgent && src === 'codex');
-          return `<span class="ws-src-tag${isLive ? ' is-live' : ''}">${escapeHtml(formatSourceLabel(src, isLive))}</span>`;
+          const activity = isLive ? '<span class="ws-live-status"><span class="status-dot running" aria-hidden="true"></span>活跃</span>' : '';
+          return `<span class="ws-src-tag${isLive ? ' is-live' : ''}">${escapeHtml(formatSourceLabel(src))}${activity}</span>`;
         })
         .join('');
 
@@ -5306,7 +5954,7 @@
     el('wsCreatePanel')?.classList.toggle('hidden', !isCreate);
     el('btnRescanWs')?.classList.toggle('hidden', isCreate);
     const toggleBtn = el('btnToggleNewWs');
-    if (toggleBtn) toggleBtn.textContent = isCreate ? '返回列表' : '+ 新建工程';
+    if (toggleBtn) toggleBtn.textContent = isCreate ? '返回列表' : '新建工程';
     const titleEl = el('wsPopoverTitle');
     if (titleEl) titleEl.textContent = isCreate ? 'WORKSPACE · 新建本地工程' : 'WORKSPACE · AGENT 自动探测';
 
@@ -5886,6 +6534,7 @@
 
     // Conversation sticky bottom detector (21st.dev Conversation #46450)
     const vp = el('conversationViewport');
+    new ResizeObserver(syncComposerOverlap).observe(document.querySelector('.composer-dock'));
     vp.addEventListener('scroll', () => {
       const distFromBottom = vp.scrollHeight - vp.scrollTop - vp.clientHeight;
       appState.stickyBottom = distFromBottom < 48;
@@ -6660,6 +7309,8 @@
       onTestProvider: (id) => testProviderById(id),
       onDeleteProvider: (id) => deleteProviderById(id),
       onUseProvider: (prov) => useProviderInChat(prov),
+      onClearProviderSecrets: () => clearAllProviderSecrets(),
+      onToggleLocalProbe: () => toggleLocalProbe(),
       onRefreshProvidersView: () => renderSettingsProviders(),
       onCheckUpdates: () => checkForAppUpdates(false),
       onDownloadUpdate: () => startAppUpdateDownload(),

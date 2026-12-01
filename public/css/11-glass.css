@@ -1,0 +1,165 @@
+/* Unsupported browsers and reduced-transparency users keep the original surfaces. */
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    html:is([data-glass="float"], [data-glass="full"]) {
+      --glass-fill: rgba(255, 255, 255, 0.66);
+      --glass-edge: rgba(255, 255, 255, 0.75);
+      --glass-highlight: rgba(255, 255, 255, 0.95);
+      --glass-secondary: #434852;
+      --glass-muted: #505157;
+    }
+
+    html:is([data-glass="float"], [data-glass="full"])[data-surface="paper"] {
+      --glass-fill: rgba(248, 247, 244, 0.68);
+      --glass-secondary: #44433d;
+      --glass-muted: #514f49;
+    }
+
+    html:is([data-glass="float"], [data-glass="full"])[data-surface="charcoal"] {
+      --glass-fill: rgba(35, 37, 40, 0.70);
+      --glass-edge: rgba(255, 255, 255, 0.10);
+      --glass-highlight: rgba(255, 255, 255, 0.14);
+      --glass-secondary: #cbd0d9;
+      --glass-muted: #bfc6cf;
+    }
+
+    html:is([data-glass="float"], [data-glass="full"]) :is(
+      .composer-shell .custom-picker-menu,
+      .composer-shell .prompt-palette,
+      .composer-shell .composer-orb-popover,
+      #wsPopover, #guardrailsPopover,
+      .c-modal-card.is-palette, .toast,
+      #workflowStage :is(
+        .ic-floating-bar, .ic-selection-bar, .ic-cmd-bar, .ic-status-pill,
+        .ic-live-steer-bar, .ic-ctx-menu, .ic-add-popover, .ic-wf-popover,
+        .ic-minimap-card
+      )
+    ) {
+      --ink-secondary: var(--glass-secondary);
+      --ink-muted: var(--glass-muted);
+      --glass-label: color-mix(in srgb, var(--glass-secondary) 35%, var(--ink-primary));
+      background: var(--glass-fill);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      backdrop-filter: blur(18px) saturate(170%);
+      box-shadow: inset 0 1px 0 var(--glass-highlight),
+        inset 0 0 0 1px var(--glass-edge), var(--shadow-float);
+    }
+
+    /* Action labels and body copy need more contrast than supporting captions. */
+    html:is([data-glass="float"], [data-glass="full"]) :is(
+      .composer-shell .custom-picker-menu, .composer-shell .prompt-palette,
+      #guardrailsPopover, #wsPopover, .toast,
+      #workflowStage :is(.ic-ctx-menu, .ic-top-right, .ic-zoom-hud, .ic-status-pill, .ic-selection-bar)
+    ) {
+      --ink-secondary: var(--glass-label);
+    }
+
+    html:is([data-glass="float"], [data-glass="full"]) :is(
+      #guardrailsPopover .field-label, #wsPopover .field-label,
+      .ic-wf-popover .ic-wf-mini-btn, .ic-wf-popover .ic-pop-empty
+    ) {
+      color: var(--glass-label);
+    }
+
+    html:is([data-glass="float"], [data-glass="full"]) #wsPopover .risk-flag {
+      color: color-mix(in srgb, var(--state-warn) 25%, var(--ink-primary));
+    }
+
+    html:is([data-glass="float"], [data-glass="full"]) :is(.is-palette .cp-input, .ic-ctx-search)::placeholder {
+      color: var(--ink-muted);
+    }
+
+    html[data-glass="full"] {
+      --glass-rgb: 255 255 255;
+      --glass-alpha: .66;
+      --ambient-opacity: .07;
+    }
+    html[data-glass="full"][data-surface="paper"] {
+      --glass-rgb: 248 247 244;
+      --glass-alpha: .68;
+    }
+    html[data-glass="full"][data-surface="charcoal"] {
+      --glass-rgb: 35 37 40;
+      --glass-alpha: .70;
+      --ambient-opacity: .05;
+    }
+
+    html[data-glass="full"] .app-ambient {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(var(--grid-minor) 1px, transparent 1px);
+      background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    }
+    html[data-glass="full"] .app-ambient svg {
+      position: absolute;
+      width: 85vh;
+      fill: var(--ink-primary);
+      opacity: var(--ambient-opacity);
+      filter: blur(48px);
+      overflow: visible;
+    }
+    html[data-glass="full"] .ambient-beam { left: -20vh; top: -8vh; transform: rotate(-6deg); }
+    html[data-glass="full"] .ambient-elbow { right: -16vh; bottom: -8vh; transform: rotate(5deg); }
+    html[data-glass="full"] .app-ambient .ambient-key { width: 60vh; right: -28vh; top: 25vh; transform: rotate(-7deg); }
+
+    html[data-glass="full"] :is(.app-shell, .main-stage, .composer-dock, .settings-stage,
+      .workflow-stage, .ic-viewport, .inspector-body, .runs-list) { background-color: transparent; }
+
+    html[data-glass="full"] :is(.sidebar, .stage-topbar, .composer-shell, .inspector-pane,
+      .starter-card, .settings-card, .settings-nav, .tm-card, .ph-provider-card, .verdict-header,
+      .verdict-item, .run-status-row, #workflowStage .agent-node-surface, #workflowStage .ic-node-group) {
+      --ink-secondary: var(--glass-secondary);
+      --ink-muted: var(--glass-muted);
+      background: rgb(var(--glass-rgb) / calc(var(--glass-alpha) + var(--glass-extra, 0)));
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      backdrop-filter: blur(18px) saturate(170%);
+      box-shadow: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 1px var(--glass-edge), var(--shadow-float);
+    }
+    html[data-glass="full"] .sidebar { --glass-extra: .06; }
+    html[data-glass="full"] :is(#sidebar.sidebar, #inspectorPane.inspector-pane) {
+      -webkit-backdrop-filter: blur(16px) saturate(170%);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+    html[data-glass="full"] :is(.starter-card, .settings-card, .tm-card, .ph-provider-card, .settings-nav,
+      .verdict-header, .verdict-item, .run-status-row) { --glass-extra: .04; }
+    html[data-glass="full"] #workflowStage .agent-node-surface { --glass-extra: .08; }
+
+    /* Keep the welcome composition in its original flow. Only an open conversation underlaps the bars. */
+    html[data-glass="full"] .main-stage:has(#welcomeStage.hidden):has(#conversationViewport:not(.hidden)) > :is(.stage-topbar, .composer-dock) {
+      position: absolute;
+      inset-inline: 0;
+      z-index: 3;
+    }
+    html[data-glass="full"] .stage-topbar { top: 0; }
+    html[data-glass="full"] .composer-dock { bottom: 0; pointer-events: none; }
+    html[data-glass="full"] .composer-shell { pointer-events: auto; }
+    html[data-glass="full"] #conversationViewport:has(#welcomeStage.hidden) {
+      padding-block: var(--topbar-h) calc(var(--composer-overlap, 0px) + 16px);
+    }
+    html[data-glass="full"] .arch-scroll-fade-top:has(+ .arch-scroll-fade-bot + [data-scroll-target=conversationViewport]),
+    html[data-glass="full"] .arch-scroll-fade-bot:has(+ [data-scroll-target=conversationViewport]) { opacity: 0; }
+    /* Sticky positioning already accounts for the viewport's bottom padding. */
+    html[data-glass="full"] #btnJumpLatest { bottom: 0; }
+    html[data-glass="full"] .composer-shell:not(:has(:is(.composer-context-bar, .ctx-chips-bar, .composer-steer-bar):not(.hidden))) .composer-textarea {
+      border-start-start-radius: inherit;
+      border-start-end-radius: inherit;
+    }
+
+    html[data-glass="full"] #conversationViewport :is(.agent-turn, .agent-turn > .markdown-output) { background: transparent; }
+    html[data-glass="full"] :is(.md-table, .terminal-panel) { background-color: var(--bg-canvas); }
+    html[data-glass="full"] :is(.composer-textarea, .diff-file-body, .cp-input, .picker-search, #workflowStage .ic-inline-prompt,
+      #workflowStage input, #workflowStage textarea, .settings-stage input:not([type]),
+      .settings-stage input:is([type="text"], [type="search"], [type="password"]), .settings-stage textarea) {
+      background-color: var(--bg-surface-1);
+    }
+  }
+}

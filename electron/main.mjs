@@ -2,7 +2,7 @@ import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, Menu, shell, dialog, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, Menu, shell, dialog, ipcMain, nativeTheme, safeStorage } from 'electron';
 import { hydrateRuntimePath, killAllActiveChildrenSync } from '../lib/runners.mjs';
 import { createWorkbenchServer } from '../server.mjs';
 
@@ -131,12 +131,29 @@ async function startEmbeddedWorkbench() {
   // Route updater downloads into writable per-userData directory (isolated & safe from %TEMP% GPO)
   process.env.TENON_UPDATE_DIR = updatesDir;
 
+  const secretCodec = {
+    encrypt(plain) {
+      if (!safeStorage?.isEncryptionAvailable?.()) return '';
+      return `dpapi:${safeStorage.encryptString(String(plain)).toString('base64')}`;
+    },
+    decrypt(cipher) {
+      const raw = String(cipher || '');
+      if (!raw.startsWith('dpapi:') || !safeStorage?.isEncryptionAvailable?.()) {
+        throw new Error('safeStorage unavailable');
+      }
+      const buf = Buffer.from(raw.slice('dpapi:'.length), 'base64');
+      return safeStorage.decryptString(buf);
+    },
+  };
+
   workbench = await createWorkbenchServer({
     dataDir,
     templatesDir,
     defaultWorkspace,
     runtime: 'electron',
     appVersion: app.getVersion(),
+    requireSessionToken: true,
+    secretCodec,
     onPickDirectory: async (defaultPath) => {
       const targetWin = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
       const safeDefault = isUsableRealDir(defaultPath) ? path.resolve(defaultPath) : defaultWorkspace;
@@ -297,7 +314,11 @@ function createMainWindow(url) {
   const showWindowSafely = () => {
     if (shown || !mainWindow || mainWindow.isDestroyed()) return;
     shown = true;
-    mainWindow.show();
+    if (process.env.TENON_SHOW_INACTIVE === '1' && typeof mainWindow.showInactive === 'function') {
+      mainWindow.showInactive();
+    } else {
+      mainWindow.show();
+    }
   };
 
   const showFallbackTimer = setTimeout(showWindowSafely, 4500);
@@ -326,27 +347,57 @@ function createMainWindow(url) {
   mainWindow.loadURL(url);
 }
 
-function shutdownWorkbench() {
-  if (isShuttingDown) return;
+let shutdownCompleted = false;
+let shutdownPromise = null;
+
+async function shutdownWorkbenchAsync() {
+  if (shutdownPromise) return shutdownPromise;
   isShuttingDown = true;
+  shutdownPromise = (async () => {
+    // 1. Stop accepting new HTTP requests FIRST so no request can mutate ledgers after final flush
+    if (workbench) {
+      try { workbench.beginShutdown?.(); } catch { /* ignore */ }
+      try { workbench.store?.closeAllStreams?.(); } catch { /* ignore */ }
+    }
+    if (workbench?.server) {
+      await new Promise((resolve) => {
+        try {
+          if (typeof workbench.server.closeIdleConnections === 'function') {
+            workbench.server.closeIdleConnections();
+          }
+          if (typeof workbench.server.closeAllConnections === 'function') {
+            workbench.server.closeAllConnections();
+          }
+          workbench.server.close(() => resolve());
+        } catch {
+          resolve();
+        }
+        setTimeout(resolve, 1500).unref();
+      });
+    }
 
-  if (workbench) {
-    try { workbench.updater?.cancelDownload?.(); } catch { /* ignore */ }
-    try { workbench.orchestrator?.shutdown?.(); } catch { /* ignore */ }
-    try { workbench.workflowStore?.flush?.(); } catch { /* ignore */ }
-  }
+    // 2. Cancel active updater downloads, orchestrator runs, and reap child process trees
+    if (workbench) {
+      try { workbench.updater?.cancelDownload?.(); } catch { /* ignore */ }
+      try { workbench.orchestrator?.shutdown?.(); } catch { /* ignore */ }
+    }
+    try { killAllActiveChildrenSync(); } catch { /* ignore */ }
 
-  // Synchronously reap every spawned agy/codex/claude/custom CLI tree before process exit
-  try { killAllActiveChildrenSync(); } catch { /* ignore */ }
-
-  if (workbench?.server) {
-    try {
-      if (typeof workbench.server.closeAllConnections === 'function') {
-        workbench.server.closeAllConnections();
+    // 3. Await final serialized persistence flush for both RunStore and WorkflowStore to completion (never cut off mid-flush!)
+    if (workbench) {
+      const results = await Promise.allSettled([
+        workbench.store?.flush?.(),
+        workbench.workflowStore?.flush?.(),
+      ]);
+      for (const r of results) {
+        if (r.status === 'rejected') {
+          console.error('[TENON Desktop] Persistence flush failed during quit:', r.reason?.message || r.reason);
+        }
       }
-      workbench.server.close();
-    } catch { /* ignore */ }
-  }
+    }
+    shutdownCompleted = true;
+  })();
+  return shutdownPromise;
 }
 
 app.whenReady().then(async () => {
@@ -366,12 +417,18 @@ app.on('activate', () => {
   }
 });
 
-app.on('before-quit', () => {
-  shutdownWorkbench();
+app.on('before-quit', (event) => {
+  if (shutdownCompleted) return;
+  event.preventDefault();
+  void shutdownWorkbenchAsync().finally(() => {
+    app.quit();
+  });
 });
 
 app.on('will-quit', () => {
-  shutdownWorkbench();
+  if (!isShuttingDown) {
+    void shutdownWorkbenchAsync();
+  }
 });
 
 app.on('window-all-closed', () => {

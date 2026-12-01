@@ -15,9 +15,26 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/css/00-tokens.css" />
+  <link rel="stylesheet" href="/css/01-base.css" />
+  <link rel="stylesheet" href="/css/02-shell.css" />
+  <link rel="stylesheet" href="/css/03-chat.css" />
+  <link rel="stylesheet" href="/css/04-composer.css" />
+  <link rel="stylesheet" href="/css/05-canvas.css" />
+  <link rel="stylesheet" href="/css/06-inspector.css" />
+  <link rel="stylesheet" href="/css/07-settings.css" />
+  <link rel="stylesheet" href="/css/08-overlays.css" />
+  <link rel="stylesheet" href="/css/09-modules.css" />
+  <link rel="stylesheet" href="/css/10-polish.css" />
+  <link rel="stylesheet" href="/css/11-glass.css" />
+  <script type="module" src="/welcome-joint.js"></script>
 </head>
 <body>
+  <div class="app-ambient" aria-hidden="true" hidden>
+    <svg class="ambient-beam" viewBox="24 24 208 130"><path d="M 46 24 H 210 A 22 22 0 0 1 232 46 V 76 H 154 V 154 H 102 V 76 H 24 V 46 A 22 22 0 0 1 46 24 Z" /></svg>
+    <svg class="ambient-elbow" viewBox="24 102 208 130"><path d="M 24 102 H 76 V 180 H 232 V 210 A 22 22 0 0 1 210 232 H 46 A 22 22 0 0 1 24 210 Z" /></svg>
+    <svg class="ambient-key" viewBox="180 102 52 52"><rect x="180" y="102" width="52" height="52" rx="6" /></svg>
+  </div>
   <div class="app-shell" id="appShell">
     <!-- Mobile backdrop for drawers -->
     <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
@@ -35,7 +52,15 @@
               <rect class="tenon-keystone" x="182" y="102" width="52" height="52" rx="6" />
             </svg>
           </span>
-          <span class="brand-name">TENON</span>
+          <span class="brand-name" role="img" aria-label="TENON">
+            <svg class="brand-wordmark-svg" viewBox="288 68 564 120" aria-hidden="true">
+              <path d="M 292.0 74.0 H 374.0 V 90.0 H 342.0 V 182.0 H 324.0 V 90.0 H 292.0 Z" />
+              <path d="M 398.0 74.0 H 474.0 V 90.0 H 416.0 V 120.0 H 466.0 V 136.0 H 416.0 V 166.0 H 474.0 V 182.0 H 398.0 Z" />
+              <path d="M 504.0 74.0 H 522.0 L 574.0 150.0 V 74.0 H 592.0 V 182.0 H 574.0 L 522.0 106.0 V 182.0 H 504.0 Z" />
+              <path fill-rule="evenodd" d="M 676.0 72.0 A 54 56 0 1 1 676.0 184.0 A 54 56 0 1 1 676.0 72.0 Z M 676.0 88.0 A 36 40 0 1 0 676.0 168.0 A 36 40 0 1 0 676.0 88.0 Z" />
+              <path d="M 760.0 74.0 H 778.0 L 830.0 150.0 V 74.0 H 848.0 V 182.0 H 830.0 L 778.0 106.0 V 182.0 H 760.0 Z" />
+            </svg>
+          </span>
         </div>
         <button type="button" class="rail-icon-btn" id="btnCollapseSidebar" title="收起/展开侧边栏">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -65,13 +90,13 @@
             <span class="ws-card-name sidebar-label" id="wsShortName">选择工作目录</span>
             <span class="ws-branch-chip mono sidebar-label" id="wsBranchPill">—</span>
           </div>
-          <div class="ws-card-sub mono sidebar-label" id="wsSubStatus">点击配置路径与 Git 风险探测</div>
+          <div class="ws-card-sub sidebar-label" id="wsSubStatus">点击配置路径与 Git 风险探测</div>
         </button>
       </div>
 
       <!-- Search Filter + Mod+K Command Palette Trigger -->
       <div class="sidebar-search-wrap sidebar-label">
-        <input type="text" id="inputSearchThreads" class="sidebar-search" placeholder="搜索会话" autocomplete="off" />
+        <input type="text" id="inputSearchThreads" class="sidebar-search text-input" aria-label="搜索会话" placeholder="搜索会话" autocomplete="off" />
         <button type="button" class="sidebar-cmdk-btn mono" id="btnCommandPalette" title="打开全局命令面板 (Ctrl+K)">⌘K</button>
       </div>
 
@@ -85,7 +110,7 @@
         <!-- Quiet Architectural Telemetry Strip (Quiet when idle, live waveform only when active) -->
         <div class="signal-deck sidebar-label" id="signalDeck" title="执行期间显示实时通道状态">
           <div class="signal-deck-head">
-            <span class="signal-state-tag mono" id="signalStateLabel">通道待命</span>
+            <span class="signal-state-tag" id="signalStateLabel">通道待命</span>
             <div class="signal-mode-pills" id="signalModePills" role="tablist" aria-label="波形可视化模式">
               <button type="button" class="sig-pill active" data-viz="bars" title="频谱柱">柱</button>
               <button type="button" class="sig-pill" data-viz="grid" title="矩阵点阵">格</button>
@@ -161,7 +186,7 @@
           </span>
           <div class="topbar-title-wrap">
             <span class="topbar-title" id="topbarTitle">新协同会话</span>
-            <span class="topbar-meta mono" id="topbarMeta">本地多模型协同工作台</span>
+            <span class="topbar-meta" id="topbarMeta">本地多模型协同工作台</span>
           </div>
         </div>
 
@@ -184,7 +209,7 @@
             </svg>
             <span class="theme-toggle-label" id="themeToggleLabel">白昼</span>
           </button>
-          <button type="button" class="inspector-toggle-btn" id="btnToggleInspector" aria-expanded="false">
+          <button type="button" class="inspector-toggle-btn" id="btnToggleInspector" aria-label="审查与 Diff" title="审查与 Diff" aria-expanded="false">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.5" />
               <line x1="10" y1="2.5" x2="10" y2="13.5" stroke="currentColor" stroke-width="1.5" />
@@ -320,9 +345,9 @@
 
           <!-- Floating Top-Right: Simple / Pro Mode Switcher + Canvas Utilities -->
           <div class="ic-floating-bar ic-top-right">
-            <div class="ic-mode-switch" id="wfModeSwitch" role="tablist" aria-label="画布操作模式切换">
-              <button type="button" class="ic-mode-btn active" role="tab" aria-selected="true" data-wf-mode="simple" title="简单模式：精简卡片，直观三步上手">简单</button>
-              <button type="button" class="ic-mode-btn" role="tab" aria-selected="false" data-wf-mode="pro" title="专业模式：显示完整技术参数、执行步骤树、分支开关与流程预演">专业</button>
+            <div class="ic-mode-switch segment-control" id="wfModeSwitch" role="tablist" aria-label="画布操作模式切换">
+              <button type="button" class="ic-mode-btn segment-item control-compact active" role="tab" aria-selected="true" data-wf-mode="simple" title="简单模式：精简卡片，直观三步上手">简单</button>
+              <button type="button" class="ic-mode-btn segment-item control-compact" role="tab" aria-selected="false" data-wf-mode="pro" title="专业模式：显示完整技术参数、执行步骤树、分支开关与流程预演">专业</button>
             </div>
             <span class="ic-divider" aria-hidden="true"></span>
             <button type="button" class="ic-chip-btn" id="btnWfLayout" title="按执行顺序自动整理对齐全部节点 (L)">自动排列</button>
@@ -357,7 +382,7 @@
               />
               <button type="button" class="ic-chip-btn hidden is-pause-btn" id="btnWfPauseLive" title="完成当前步骤后暂停，保留上游结果供你修改目标或模型后再继续">暂停下步</button>
               <button type="button" class="ic-chip-btn ic-pro-only is-dispatch-chat" id="btnWfDispatchChat" title="切到对话流以全链路模式执行（支持人工拍板闸门与独立 Git Worktree）">转对话流</button>
-              <button type="button" class="btn-weave-cta wf-btn" id="btnWfRunLive" title="在画布中按连线顺序逐步调用各节点选定的模型运行">
+              <button type="button" class="btn-weave-cta wf-btn btn-primary" id="btnWfRunLive" title="在画布中按连线顺序逐步调用各节点选定的模型运行">
                 <svg class="ic-run-ico" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5Z" /></svg>
                 <span id="labelWfRunLive">运行工作流</span>
               </button>
@@ -389,9 +414,9 @@
           <!-- Slide-Over Flow Overview & Node Advanced Settings Drawer -->
           <aside class="ic-result-drawer hidden" id="wfResultDrawer" aria-label="流程概览与节点高级设置">
             <header class="ic-drawer-head">
-              <div class="ic-drawer-tabs" id="wfResultTabs" role="tablist">
-                <button type="button" class="ic-dtab active" role="tab" aria-selected="true" data-drawer-tab="summary">流程概览</button>
-                <button type="button" class="ic-dtab" role="tab" aria-selected="false" data-drawer-tab="node">节点设置</button>
+              <div class="ic-drawer-tabs segment-control" id="wfResultTabs" role="tablist" aria-label="流程详情">
+                <button type="button" class="ic-dtab segment-item active" role="tab" aria-selected="true" data-drawer-tab="summary">流程概览</button>
+                <button type="button" class="ic-dtab segment-item" role="tab" aria-selected="false" data-drawer-tab="node">节点设置</button>
               </div>
               <button type="button" class="rail-icon-btn" id="btnWfDrawerClose" title="收起详情面板">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -529,14 +554,14 @@
                   <div class="settings-row-info">
                     <strong>基础字号 · <span class="mono" id="tweakFontVal">14px</span></strong>
                   </div>
-                  <input type="range" class="settings-range" id="tweakFontRange" min="13" max="16" step="1" value="14" />
+                  <input type="range" class="settings-range" id="tweakFontRange" aria-label="基础字号" min="13" max="16" step="1" value="14" />
                 </div>
 
                 <div class="settings-row">
                   <div class="settings-row-info">
                     <strong>波形振幅 · <span class="mono" id="tweakWaveVal">55%</span></strong>
                   </div>
-                  <input type="range" class="settings-range" id="tweakWaveRange" min="0" max="100" step="5" value="55" />
+                  <input type="range" class="settings-range" id="tweakWaveRange" aria-label="波形振幅" min="0" max="100" step="5" value="55" />
                 </div>
 
                 <div class="settings-row">
@@ -544,9 +569,17 @@
                     <strong>装饰与动效</strong>
                   </div>
                   <div class="settings-checks">
-                    <label class="check-item"><input type="checkbox" id="tweakCrosshairs" /><span>折角护框</span></label>
-                    <label class="check-item"><input type="checkbox" id="tweakHatch" /><span>斜线底纹</span></label>
-                    <label class="check-item"><input type="checkbox" id="tweakMotion" checked /><span>动态脉动</span></label>
+                    <label class="check-item"><input type="checkbox" class="control-check" id="tweakCrosshairs" /><span>折角护框</span></label>
+                    <label class="check-item"><input type="checkbox" class="control-check" id="tweakHatch" /><span>斜线底纹</span></label>
+                    <label class="check-item"><input type="checkbox" class="control-check" id="tweakMotion" checked /><span>动态脉动</span></label>
+                    <div class="check-item">
+                      <span id="glassLabel">液态玻璃</span>
+                      <div class="tweak-pills settings-pills segment-control" data-tweak="glass" role="group" aria-labelledby="glassLabel">
+                        <button type="button" class="segment-item" data-val="off">关</button>
+                        <button type="button" class="segment-item" data-val="float">浮层</button>
+                        <button type="button" class="segment-item" data-val="full">全面</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -684,7 +717,7 @@
         <div class="composer-shell" id="composerShell">
 
           <!-- Floating / Slash & @ File Mention Palette -->
-          <div class="prompt-palette hidden" id="promptPalette" role="listbox" aria-label="快捷指令与文件引用菜单"></div>
+          <div class="prompt-palette hidden control-scroll" id="promptPalette" role="listbox" aria-label="快捷指令与文件引用菜单"></div>
 
           <!-- Custom Obsidian Dropdown Menus (Replaces native OS <select> popups!) -->
           <div class="custom-picker-menu hidden" id="menuModePicker" role="listbox" aria-label="选择协同模式"></div>
@@ -731,14 +764,14 @@
               <input type="hidden" id="selectCodexModel" value="" />
 
               <!-- Attach File / Reference Trigger -->
-              <button type="button" class="composer-icon-btn" id="btnAttachContext" title="附加工作区文件引用 (@)">
+              <button type="button" class="composer-icon-btn btn-icon control-main" id="btnAttachContext" title="附加工作区文件引用 (@)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="m14.81 7.92-6.36 6.36a1.75 1.75 0 0 0 0 2.47 1.75 1.75 0 0 0 2.47 0l7.07-7.07a3.5 3.5 0 0 0-4.95-4.95L5.97 11.8a5.25 5.25 0 0 0 7.43 7.43l4.95-4.95" />
                 </svg>
               </button>
 
               <!-- Custom Mode Picker Pill -->
-              <button type="button" class="picker-pill" id="btnModePicker" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="picker-pill btn-secondary control-main" id="btnModePicker" aria-haspopup="listbox" aria-expanded="false">
                 <span class="picker-dot"></span>
                 <span class="picker-text" id="labelModePicker">自由对话</span>
                 <svg class="picker-chev" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -747,7 +780,7 @@
               </button>
 
               <!-- Custom Gemini Model Picker Pill -->
-              <button type="button" class="picker-pill" id="btnGeminiPicker" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="picker-pill btn-secondary control-main" id="btnGeminiPicker" aria-haspopup="listbox" aria-expanded="false">
                 <span class="picker-glyph mono">G</span>
                 <span class="picker-text mono" id="labelGeminiPicker">Neon · High</span>
                 <svg class="picker-chev" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -756,7 +789,7 @@
               </button>
 
               <!-- Custom Codex Model Picker Pill -->
-              <button type="button" class="picker-pill" id="btnCodexPicker" aria-haspopup="listbox" aria-expanded="false">
+              <button type="button" class="picker-pill btn-secondary control-main" id="btnCodexPicker" aria-haspopup="listbox" aria-expanded="false">
                 <span class="picker-glyph mono">C</span>
                 <span class="picker-text mono" id="labelCodexPicker">Codex · 默认</span>
                 <svg class="picker-chev" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -765,11 +798,11 @@
               </button>
 
               <span class="composer-tool-sep" aria-hidden="true"></span>
-              <button type="button" class="composer-icon-btn mono" id="btnTriggerSlash" title="输入 / 快捷切模式">/</button>
-              <button type="button" class="composer-icon-btn mono" id="btnTriggerMention" title="输入 @ 引用当前目录文件">@</button>
+              <button type="button" class="composer-icon-btn mono btn-icon control-main" id="btnTriggerSlash" title="输入 / 快捷切模式">/</button>
+              <button type="button" class="composer-icon-btn mono btn-icon control-main" id="btnTriggerMention" title="输入 @ 引用当前目录文件">@</button>
 
               <!-- Guardrails Popover Button -->
-              <button type="button" class="pill-action-btn" id="btnGuardrailsPopover" aria-expanded="false" aria-controls="guardrailsPopover" title="配置沙箱、审查模型、推理深度与 Worktree">
+              <button type="button" class="pill-action-btn btn-secondary control-main" id="btnGuardrailsPopover" aria-expanded="false" aria-controls="guardrailsPopover" title="配置沙箱、审查模型、推理深度与 Worktree">
                 <span class="mono-xs">护栏</span>
                 <span class="guardrail-dot" id="guardrailSummaryDot"></span>
               </button>
@@ -778,17 +811,21 @@
             <div class="composer-bar-right" data-slot="prompt-input-actions">
               <!-- Mid-Run Goal Steering Actions (Visible while active alongside Stop Orb!) -->
               <div class="steer-cta-group hidden" id="steerCtaGroup">
-                <button type="button" class="btn-steer-queue" id="btnSteerQueue" title="不打断当前正在生成的步骤，完成后自动按新目标继续">下步生效</button>
-                <button type="button" class="btn-steer-interrupt" id="btnSteerInterrupt" title="立刻打断当前运行，保留已生成内容并转向新目标 (Enter)">打断改目标</button>
+                <button type="button" class="btn-steer-queue btn-secondary control-main" id="btnSteerQueue" title="不打断当前正在生成的步骤，完成后自动按新目标继续">下步生效</button>
+                <button type="button" class="btn-secondary control-main" id="btnSteerInterrupt" title="立刻打断当前运行，保留已生成内容并转向新目标 (Enter)">打断改目标</button>
               </div>
-              <!-- Live Running AI Orb Stop Pill -->
-              <button type="button" class="btn-stop-orb hidden" id="btnCancelRun" title="协同运行中 · 点击立即停止">
-                <svg class="thinking-orb" id="cancelRunOrb" width="20" height="20" viewBox="0 0 20 20" data-orb-family="ai" data-orb-state="ai-solving" data-orb-variant="ai" data-orb-size="20" aria-hidden="true"></svg>
-                <span class="stop-orb-label" id="cancelRunLabel">运行中</span>
-                <span class="stop-orb-hover-hint mono-xs">点击停止</span>
-              </button>
+              <div class="composer-run-controls hidden" id="composerRunControls">
+                <span class="composer-run-status" role="status">
+                  <svg class="thinking-orb" id="cancelRunOrb" width="16" height="16" viewBox="0 0 16 16" data-orb-family="ai" data-orb-state="ai-solving" data-orb-variant="ai" data-orb-size="16" aria-hidden="true"></svg>
+                  <span id="cancelRunLabel">运行中</span>
+                </span>
+                <button type="button" class="btn-secondary control-main" id="btnCancelRun" title="停止当前协同">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>
+                  停止
+                </button>
+              </div>
               <div class="metal-cta-pair" id="sendCtaGroup">
-                <button type="button" class="btn-send-metal" id="btnStartRun" title="发送消息 (Enter / Ctrl+Enter)">
+                <button type="button" class="btn-send-metal btn-primary" id="btnStartRun" title="发送消息 (Enter / Ctrl+Enter)">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M8 12.75V3.25M3.75 7.5L8 3.25L12.25 7.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
@@ -833,22 +870,23 @@
     <div class="pane-resize-handle is-inspector hidden" id="inspectorResizeHandle" role="separator" aria-orientation="vertical" aria-label="拖动调整右侧面板宽度" title="拖动调整右侧面板宽度（双击重置）"></div>
     <aside class="inspector-pane hidden" id="inspectorPane" aria-label="代码差异与审查门禁面板">
       <header class="inspector-head">
-        <div class="fluid-seg-track inspector-tabs" id="inspectorTabs" role="tablist">
+        <div class="fluid-seg-track inspector-tabs segment-control" id="inspectorTabs" role="tablist">
           <span class="fluid-hover-pill" aria-hidden="true"></span>
           <span class="fluid-active-pill" aria-hidden="true"></span>
-          <button type="button" class="insp-tab active" role="tab" aria-selected="true" data-insp="diff">Git Diff</button>
-          <button type="button" class="insp-tab" role="tab" aria-selected="false" data-insp="review">审查门禁</button>
-          <button type="button" class="insp-tab" role="tab" aria-selected="false" data-insp="preview">实时预览</button>
-          <button type="button" class="insp-tab" role="tab" aria-selected="false" data-insp="runs">运行队列</button>
-          <button type="button" class="insp-tab" role="tab" aria-selected="false" data-insp="events">事件终端</button>
+          <button type="button" class="insp-tab segment-item control-compact active" role="tab" aria-selected="true" data-insp="diff">Git Diff</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="review">审查门禁</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="delivery">交付交接</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="preview">实时预览</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="runs">运行队列</button>
+          <button type="button" class="insp-tab segment-item control-compact" role="tab" aria-selected="false" data-insp="events">事件终端</button>
         </div>
         <div class="inspector-head-actions">
-          <button type="button" class="rail-icon-btn" id="btnRefreshDiff" title="刷新当前目录 Git Diff">
+          <button type="button" class="rail-icon-btn btn-icon control-compact" id="btnRefreshDiff" title="刷新当前目录 Git Diff">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M13 8A5 5 0 1 1 11.5 4.4M13 3V5.75H10.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
-          <button type="button" class="rail-icon-btn" id="btnCloseInspector" title="收起右侧面板">
+          <button type="button" class="rail-icon-btn btn-icon control-compact" id="btnCloseInspector" title="收起右侧面板">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
@@ -856,7 +894,7 @@
         </div>
       </header>
 
-      <div class="inspector-body" id="inspectorBody">
+      <div class="inspector-body control-scroll" id="inspectorBody">
         <div class="diff-viewer" id="inspectorDiffBox">
           <div class="empty-inline">
             <span class="mono-xs">代码差异 · 待命</span>
@@ -867,6 +905,12 @@
           <div class="empty-inline">
             <span class="mono-xs">审查门禁 · 待命</span>
             <p>运行全链路或审查门禁模式后，这里会展示 BLOCKING 与 SUGGESTION 两级裁决明细</p>
+          </div>
+        </div>
+        <div class="delivery-panel hidden" id="inspectorDeliveryBox">
+          <div class="empty-inline">
+            <span class="mono-xs">交付与交接 · 待命</span>
+            <p>集中核验已批契约、已审代码树 OID、任务分支本地 Commit / PR 交付与 16KB 跨模型交接包</p>
           </div>
         </div>
         <div class="preview-panel hidden" id="inspectorPreviewBox"></div>
@@ -895,9 +939,11 @@
     <div class="popover-head">
       <span class="mono-label" id="wsPopoverTitle">工作目录与仓库探测</span>
       <div class="popover-head-actions">
-        <button type="button" class="link-btn ws-new-trigger" id="btnToggleNewWs">+ 新建工程</button>
-        <button type="button" class="link-btn" id="btnRescanWs">重新扫描</button>
-        <button type="button" class="link-btn" id="btnCloseWsPopover">关闭</button>
+        <button type="button" class="btn-secondary control-compact" id="btnToggleNewWs">新建工程</button>
+        <button type="button" class="btn-ghost control-compact" id="btnRescanWs">重新扫描</button>
+        <button type="button" class="btn-icon control-compact" id="btnCloseWsPopover" aria-label="关闭工作区弹窗" title="关闭">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
       </div>
     </div>
 
@@ -947,11 +993,11 @@
       </label>
       <div class="ws-create-checks">
         <label class="check-item">
-          <input type="checkbox" id="chkNewWsDate" checked />
+          <input type="checkbox" class="control-check" id="chkNewWsDate" checked />
           <span>自动附带今日日期后缀（<code class="mono-xs">_YYYY-MM-DD</code>）</span>
         </label>
         <label class="check-item">
-          <input type="checkbox" id="chkNewWsGit" checked />
+          <input type="checkbox" class="control-check" id="chkNewWsGit" checked />
           <span>初始化 Git 仓库、README 与首个提交（立即可用 Diff 与审查）</span>
         </label>
       </div>
@@ -1017,15 +1063,15 @@
       </label>
       <div class="guardrail-checks span-2">
         <label class="check-item">
-          <input type="checkbox" id="chkApproval" checked />
+          <input type="checkbox" class="control-check" id="chkApproval" checked />
           <span>派发给 Codex 前开启人工拍板闸门</span>
         </label>
         <label class="check-item">
-          <input type="checkbox" id="chkWorktree" />
+          <input type="checkbox" class="control-check" id="chkWorktree" />
           <span>使用独立 Git Worktree 隔离施工与审查</span>
         </label>
         <label class="check-item" title="仅在 workspace-write 沙箱下生效；Pre-CI read-only 审查始终禁网">
-          <input type="checkbox" id="chkCodexNetwork" />
+          <input type="checkbox" class="control-check" id="chkCodexNetwork" />
           <span>允许 Codex 沙箱联网（git fetch / gh）</span>
         </label>
       </div>

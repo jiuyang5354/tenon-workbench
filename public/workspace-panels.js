@@ -352,7 +352,7 @@
       body.innerHTML = `
         <div class="mm-wrap" data-slot="memory-manager">
           <div class="mm-top-bar">
-            <input type="text" class="text-input mm-search" value="${escapeHtml(memSearch)}" placeholder="搜索跨会话记忆..." autocomplete="off" />
+            <input type="text" class="text-input mm-search" aria-label="搜索跨会话记忆" value="${escapeHtml(memSearch)}" placeholder="搜索跨会话记忆..." autocomplete="off" />
             <div class="mm-capacity" aria-label="记忆容量"></div>
           </div>
 
@@ -361,8 +361,8 @@
           <div class="mm-list is-fullpage"></div>
 
           <form class="mm-add-form">
-            <input type="text" class="text-input mm-add-topic mono" placeholder="分类（如 工程偏好）" value="工程偏好" />
-            <input type="text" class="text-input mm-add-text" placeholder="新增一条助手应记住的跨会话偏好..." autocomplete="off" />
+            <input type="text" class="text-input mm-add-topic" aria-label="记忆分类" placeholder="分类（如 工程偏好）" value="工程偏好" />
+            <input type="text" class="text-input mm-add-text" aria-label="记忆内容" placeholder="新增一条助手应记住的跨会话偏好..." autocomplete="off" />
             <button type="submit" class="btn-primary-sm">记住</button>
           </form>
         </div>`;
@@ -622,6 +622,8 @@
       const providers = Array.isArray(ctx.providers) ? ctx.providers : [];
       const localAgents = ctx.localAgents || { clis: [], services: [] };
       const presets = Array.isArray(ctx.presets) ? ctx.presets : [];
+      const probeDisabled = Boolean(ctx.disableLocalProbe || localAgents.disabled);
+      const anyStoredKeys = providers.some((p) => p.hasApiKey);
 
       const countBadge = document.getElementById('settingsProviderCount');
       if (countBadge) {
@@ -729,8 +731,8 @@
                       <input type="url" class="text-input mono" id="phBaseUrl" value="${escapeHtml(d.baseUrl)}" placeholder="https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1" required />
                     </label>
                     <label class="field-block ph-span-2">
-                      <span class="field-label">API Key（仅保存在本机 gitignored data/providers.json，绝不回传明文）</span>
-                      <input type="password" class="text-input mono" id="phApiKey" value="${escapeHtml(d.apiKey)}" placeholder="${d.hasApiKey ? `已保存密钥 (${d.apiKeyMasked}) · 留空则保持不变` : '本地 Ollama / LM Studio 可留空；云端 API 粘贴 sk-...'}" autocomplete="new-password" />
+                      <span class="field-label">API Key（系统加密落盘 DPAPI / AES-256-GCM · 支持填写 env:OPENAI_API_KEY 引用环境变量）</span>
+                      <input type="password" class="text-input mono" id="phApiKey" value="${escapeHtml(d.apiKey)}" placeholder="${d.hasApiKey ? `已保存凭据 (${d.apiKeyMasked}) · 留空保持不变，填 __CLEAR__ 清除` : '粘贴 sk-... 或填写 env:DEEPSEEK_API_KEY；本地服务可留空'}" autocomplete="new-password" />
                     </label>`
               }
 
@@ -769,10 +771,19 @@
                 const endpoint = p.kind === 'cli'
                   ? `$ ${p.command}${p.argsTemplate ? ` ${p.argsTemplate}` : ' (stdin/stream-json)'}`
                   : p.baseUrl;
+                const storageLabel = p.apiKeyStorage === 'dpapi'
+                  ? 'DPAPI 加密'
+                  : p.apiKeyStorage === 'env'
+                    ? '环境变量'
+                    : p.apiKeyStorage === 'aes-256-gcm'
+                      ? 'AES-256 加密'
+                      : p.apiKeyStorage === 'locked'
+                        ? 'DPAPI 锁定'
+                        : '已加密';
                 const keyBadge = p.kind === 'cli'
                   ? '本机订阅 / 无需 Key'
                   : p.hasApiKey
-                    ? `KEY ${p.apiKeyMasked}`
+                    ? `${storageLabel} · ${p.apiKeyMasked}`
                     : '免 Key / 本地服务';
                 const testOk = p.lastTest?.ok;
                 const testDetail = p.lastTest?.detail || '尚未测试连通性';
@@ -805,10 +816,10 @@
                         <span class="mono-xs">${escapeHtml(testDetail)}</span>
                       </div>
                       <div class="ph-card-actions">
-                        <button type="button" class="btn-secondary-sm" data-ph-test="${escapeHtml(p.id)}" ${isTesting ? 'disabled' : ''}>${isTesting ? '探测中...' : '测试连接'}</button>
-                        ${p.enabled ? `<button type="button" class="btn-secondary-sm" data-ph-use="${escapeHtml(p.id)}">立即对话</button>` : ''}
-                        <button type="button" class="link-btn" data-ph-edit="${escapeHtml(p.id)}">编辑</button>
-                        <button type="button" class="link-btn mm-del-btn" data-ph-del="${escapeHtml(p.id)}">删除</button>
+                        <button type="button" class="btn-secondary control-compact" data-ph-test="${escapeHtml(p.id)}" ${isTesting ? 'disabled' : ''}>${isTesting ? '探测中...' : '测试连接'}</button>
+                        ${p.enabled ? `<button type="button" class="btn-secondary control-compact" data-ph-use="${escapeHtml(p.id)}">立即对话</button>` : ''}
+                        <button type="button" class="btn-ghost control-compact" data-ph-edit="${escapeHtml(p.id)}">编辑</button>
+                        <button type="button" class="btn-ghost control-compact mm-del-btn" data-ph-del="${escapeHtml(p.id)}">删除</button>
                       </div>
                     </div>
                   </article>`;
@@ -821,11 +832,14 @@
             <div class="ph-section-head">
               <div>
                 <div class="section-cap mono-label">LOCAL AGENT &amp; RUNTIME DISCOVERY · 本机自动探测</div>
-                <p class="ph-section-sub">自动发现本机 PATH 中的编程 Agent CLI 与本地大模型推理服务（Ollama / LM Studio）</p>
+                <p class="ph-section-sub">自动发现本机 PATH 中的编程 Agent CLI 与本地大模型推理服务（Ollama / LM Studio），可随时按隐私偏好关闭</p>
               </div>
-              <span class="mono-xs ph-scan-count">${probeItems.filter((x) => x.installed || x.online).length} / ${probeItems.length} 就绪</span>
+              <div class="ph-card-actions">
+                ${probeDisabled ? '<span class="mono-xs ph-scan-count">已关闭自动探测</span>' : `<span class="mono-xs ph-scan-count">${probeItems.filter((x) => x.installed || x.online).length} / ${probeItems.length} 就绪</span>`}
+                <button type="button" class="btn-ghost control-compact" id="btnPhToggleProbe">${probeDisabled ? '开启本机探测' : '关闭本机探测'}</button>
+              </div>
             </div>
-            <div class="ph-probe-grid">${probeHtml || '<div class="mono-xs">正在扫描本机环境...</div>'}</div>
+            <div class="ph-probe-grid">${probeDisabled ? '<div class="mono-xs">已按隐私设置关闭本机 CLI 与本地端口探测（11434 / 1234）。仍可使用下方模板手动接入。</div>' : (probeHtml || '<div class="mono-xs">正在扫描本机环境...</div>')}</div>
           </div>
 
           <div class="settings-card">
@@ -844,12 +858,28 @@
             <div class="ph-section-head">
               <div>
                 <div class="section-cap mono-label">CONNECTED PROVIDERS · 已接入列表（${providers.length}）</div>
-                <p class="ph-section-sub">启用的接入会自动出现在「对话流模型选择器」与「无限画布节点 Model 菜单」中</p>
+                <p class="ph-section-sub">密钥通过系统 DPAPI / AES-256-GCM 加密落盘，或以 env:VAR_NAME 动态读取环境变量，不落明文</p>
               </div>
+              ${anyStoredKeys ? '<button type="button" class="btn-ghost control-compact mm-del-btn" id="btnPhClearSecrets">清除全部已存密钥</button>' : ''}
             </div>
             <div class="ph-provider-list">${listHtml}</div>
           </div>
         </div>`;
+
+      mount.querySelector('#btnPhToggleProbe')?.addEventListener('click', () => {
+        hooks.onToggleLocalProbe?.();
+      });
+
+      mount.querySelector('#btnPhClearSecrets')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+          await hooks.onClearProviderSecrets?.();
+        } finally {
+          if (btn.isConnected) btn.disabled = false;
+        }
+      });
 
       // Bind quick-add from local probe
       mount.querySelectorAll('[data-ph-quick-probe]').forEach((btn) => {

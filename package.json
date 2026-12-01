@@ -1,6 +1,6 @@
 {
   "name": "tenon-workbench",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "description": "TENON（榫）— 本地优先的多 Agent 与多协议 API 协同建筑工作台（Gemini / Codex / Claude Code / Ollama / DeepSeek / 无限节点画布）",
   "author": "jiuyang5354",
   "type": "module",
@@ -17,7 +17,9 @@
     "test": "node --test tests/*.test.mjs",
     "gemini-ask": "node scripts/gemini-ask.mjs",
     "codex-worker": "node scripts/codex-worker.mjs",
-    "codex-review": "node scripts/codex-review.mjs"
+    "codex-review": "node scripts/codex-review.mjs",
+    "mcp": "node scripts/tenon-mcp-stdio.mjs",
+    "check:release": "node scripts/verify-release-readiness.mjs"
   },
   "build": {
     "appId": "com.jiuyang5354.tenon.workbench",
@@ -35,13 +37,18 @@
       "templates/**/*",
       "scripts/**/*",
       "!scripts/build-win.mjs",
+      "!scripts/verify-release-readiness.mjs",
       "build/icon.ico",
+      "LICENSE",
+      "SECURITY.md",
+      "CHANGELOG.md",
       "package.json",
       "!dist/**",
       "!data/**",
       "!tests/**"
     ],
     "asarUnpack": [
+      "lib/**/*",
       "scripts/**/*",
       "templates/**/*",
       "build/icon.ico"

@@ -1,0 +1,284 @@
+/* ==========================================================================
+   TENON 路 polish 鈥?Spec alignment, brand fixes and motion system (v1.0.14), kept last on purpose
+   Load order matters: files are linked 00 鈫?09 in public/index.html.
+   ========================================================================== */
+
+:root {
+  /* DESIGN.md §3: cards/panels 8px, composer/floating bars 10px */
+  --radius-card: 8px;
+  --radius-composer: 10px;
+  --ease-out-quint: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 160ms;
+  --dur-2: 220ms;
+  --dur-3: 280ms;
+  /* Lime CTA on light surfaces: the fill alone is ~1.1:1 against white, so the edge is drawn by an ink hairline */
+  --cta-border: rgba(17, 19, 21, 0.22);
+}
+
+html[data-surface="charcoal"] {
+  --cta-border: rgba(17, 19, 21, 0.35);
+}
+
+.brand-name {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-primary);
+  letter-spacing: 0;
+}
+
+.brand-wordmark-svg {
+  display: block;
+  height: 11px;
+  width: auto;
+  fill: currentColor;
+}
+
+html:not([data-surface="charcoal"]) .topbar-orb-wrap:not(.is-live) {
+  background: var(--bg-surface-1);
+  border-color: var(--line-subtle);
+}
+
+html:not([data-surface="charcoal"]) .topbar-orb-wrap[data-ai-state="idle"],
+html:not([data-surface="charcoal"]) .topbar-orb-wrap[data-ai-state="listening"] {
+  color: var(--ink-secondary);
+}
+
+html:not([data-surface="charcoal"]) .topbar-orb-wrap[data-ai-state="done"] {
+  color: var(--state-ok);
+}
+
+html:not([data-surface="charcoal"]) .topbar-orb-wrap[data-ai-state="waiting-approval"] {
+  color: var(--state-warn);
+}
+
+html:not([data-surface="charcoal"]) .topbar-orb-wrap[data-ai-state="error"] {
+  color: var(--state-err);
+}
+
+html:not([data-surface="charcoal"]) .ic-node-wrap.is-summary-card .ic-ext-role {
+  background: var(--ink-primary);
+  color: #eeff82;
+}
+
+.signal-deck:not(.is-live):not(.is-gate) {
+  background: transparent;
+  border-color: transparent;
+  padding: 6px 10px;
+}
+
+.signal-deck:not(.is-live):not(.is-gate):hover {
+  border-color: var(--line-subtle);
+}
+
+.signal-deck:not(.is-live):not(.is-gate) .signal-state-tag::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  background: var(--ink-muted);
+  opacity: 0.55;
+}
+
+.signal-deck.is-live,
+.signal-deck.is-gate {
+  background: var(--bg-surface-1);
+}
+
+.welcome-title {
+  letter-spacing: -0.025em;
+}
+
+.starter-card {
+  position: relative;
+  transition: border-color var(--dur-1) var(--ease-out-quint),
+    background-color var(--dur-1) var(--ease-out-quint),
+    box-shadow var(--dur-2) var(--ease-out-quint),
+    transform var(--dur-2) var(--ease-out-quint);
+}
+
+.starter-card.is-primary-starter {
+  border-color: var(--ink-primary);
+}
+
+.starter-title {
+  transition: transform var(--dur-2) var(--ease-out-quint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .starter-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+  }
+
+  html[data-surface="charcoal"] .starter-card:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.starter-card:active {
+  transform: translateY(0) scale(0.99);
+  transition-duration: 90ms;
+}
+
+:where(button, [role="button"], a.btn-quiet):focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+
+:where(.btn-new-chat, .foot-nav-btn, .theme-toggle-btn, .inspector-toggle-btn, .rail-icon-btn):active {
+  transform: scale(0.97);
+}
+
+.theme-toggle-svg .tt-sun,
+.theme-toggle-svg .tt-moon {
+  transform-origin: 12px 12px;
+  transition: transform var(--dur-3) var(--ease-out-quint), opacity var(--dur-2) var(--ease-out-quint);
+}
+
+.theme-toggle-btn:hover .theme-toggle-svg {
+  transform: rotate(-12deg);
+}
+
+.theme-toggle-svg {
+  transition: transform var(--dur-3) var(--ease-out-quint);
+}
+
+.composer-shell {
+  transition: border-color var(--dur-2) var(--ease-out-quint),
+    box-shadow var(--dur-2) var(--ease-out-quint);
+}
+
+@keyframes tnRise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes tnFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes tnPaneIn {
+    from {
+        opacity: 0;
+        transform: translateX(14px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+html:not([data-motion="off"]) .conversation-viewport:not(.hidden) .conversation-column,
+html:not([data-motion="off"]) .settings-stage:not(.hidden) {
+  animation: tnRise var(--dur-3) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .workflow-stage:not(.hidden) {
+  animation: tnFade var(--dur-2) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .inspector-pane:not(.hidden) {
+  animation: tnPaneIn var(--dur-3) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .studio-empty-head {
+  animation: tnRise var(--dur-3) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .starter-card {
+  animation: tnRise var(--dur-3) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .starter-card:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .starter-card:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .starter-card:nth-child(3) {
+  animation-delay: 160ms;
+}
+
+html:not([data-motion="off"]) .welcome-stage:not(.hidden) .starter-card:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+html:not([data-motion="off"]) .turn-enter {
+  animation: tnRise var(--dur-3) var(--ease-out-quint) backwards;
+}
+
+html:not([data-motion="off"]) .msg-user-wrap.turn-enter {
+  transform-origin: right bottom;
+}
+
+.stage-view-tab {
+  transition: color var(--dur-2) var(--ease-out-quint), transform 120ms var(--ease-out-quint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starter-card:hover,
+  .starter-card:active,
+  .theme-toggle-btn:hover .theme-toggle-svg {
+    transform: none;
+  }
+
+  .conversation-column,
+  .settings-stage,
+  .workflow-stage,
+  .inspector-pane,
+  .studio-empty-head,
+  .starter-card,
+  .turn-enter {
+    animation: none !important;
+  }
+}
+.welcome-joint {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  #welcomeStage .studio-empty:has(.welcome-joint) {
+    container-type: inline-size;
+  }
+  #welcomeStage:not(.hidden) .studio-empty-head:has(.welcome-joint) {
+    position: relative;
+  }
+  .welcome-joint {
+    --joint-top: #ffffff;
+    --joint-side: #f6fcff;
+    --joint-bottom: #111315;
+    --joint-key: #eeff82;
+    --joint-housing: #141618;
+    display: block;
+    position: absolute;
+    /* Span the free space between the heading and the starter grid's right edge. */
+    --joint-row-width: min(100cqw, 860px);
+    --joint-bleed: 14px;
+    inset-inline-end: calc(100% - var(--joint-row-width) - var(--joint-bleed));
+    bottom: calc(0px - var(--joint-bleed));
+    width: clamp(0px, calc(var(--joint-row-width) - 100% - 16px), 224px);
+    height: 186px;
+    pointer-events: none;
+  }
+  html[data-surface="charcoal"] .welcome-joint {
+    --joint-top: #f3f4f6;
+    --joint-side: #d5d9e0;
+    --joint-bottom: #d5d9e0;
+  }
+}

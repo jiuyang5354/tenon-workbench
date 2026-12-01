@@ -21,6 +21,7 @@
   const DRAG_THRESHOLD = 4;
   const CUSTOM_STORAGE_KEY = 'conduit_custom_cluster_graph_v1';
   const DRAFT_STORAGE_KEY = 'tenon_canvas_draft_v2';
+  const DRAFT_CONFLICT_BACKUP_KEY = 'tenon_canvas_conflict_backup_v1';
   const CANVAS_MODE_STORAGE_KEY = 'tenon_canvas_mode_v1';
   const GROUP_ACCENTS = ['sage', 'slate', 'amber', 'violet', 'rose'];
   const GROUP_ACCENT_LABELS = { sage: '鼠尾草绿', slate: '晴空蓝', amber: '琥珀金', violet: '暮紫', rose: '珊瑚红' };
@@ -1150,42 +1151,125 @@
       };
     }
 
-    function saveDraftLocal(snapshot) {
+    function saveDraftLocal(snapshot, { unsynced = true, baseVersion = knownDraftVersion } = {}) {
       try {
-        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(snapshot));
+        const envelope = {
+          ...snapshot,
+          unsynced: Boolean(unsynced),
+          baseVersion: Number.isInteger(baseVersion) ? baseVersion : null,
+        };
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(envelope));
       } catch {
         // Storage quota fallback — disk API still persists
       }
     }
 
+    function backupConflictDraftLocal(snapshot, meta = {}) {
+      try {
+        localStorage.setItem(
+          DRAFT_CONFLICT_BACKUP_KEY,
+          JSON.stringify({
+            ...snapshot,
+            conflictBackedUpAt: new Date().toISOString(),
+            ...meta,
+          })
+        );
+      } catch {
+        // Ignore storage quota failure
+      }
+    }
+
+    let draftSaveInFlight = false;
+    let draftDirtyAgain = false;
+    let draftConflictLocked = false;
+    let knownDraftVersion = null;
+    let localEditSeq = 0;
+    let initialSyncPromise = null;
+
+    function syncWorkflowVersionsFromResponse(res) {
+      if (!res || typeof res !== 'object') return;
+      if (Number.isInteger(res.draftVersion)) {
+        knownDraftVersion = res.draftVersion;
+      } else if (Number.isInteger(res.draft?.version)) {
+        knownDraftVersion = res.draft.version;
+      } else if (Number.isInteger(res.version) && !res.workflow) {
+        knownDraftVersion = res.version;
+      }
+      if (Array.isArray(res.workflows)) {
+        state.savedWorkflows = res.workflows;
+      }
+    }
+
     function persistDraftNow(keepalive = false) {
-      if (suppressAutoSave) return;
+      if (suppressAutoSave || draftConflictLocked) return;
       const snap = buildDraftSnapshot();
-      saveDraftLocal(snap);
+      const baseVerAtStart = knownDraftVersion;
+      const editSeqAtStart = localEditSeq;
+      saveDraftLocal(snap, { unsynced: true, baseVersion: baseVerAtStart });
       if (!onSaveDraft) {
         state.saveStatus = 'saved';
         state.lastSavedAt = snap.updatedAt;
+        saveDraftLocal(snap, { unsynced: false, baseVersion: baseVerAtStart });
         updateWorkflowHeaderHud();
         return;
       }
+      if (draftSaveInFlight && !keepalive) {
+        draftDirtyAgain = true;
+        return;
+      }
+      const payload = {
+        ...snap,
+        ...(baseVerAtStart !== null ? { expectedVersion: baseVerAtStart } : {}),
+      };
+      draftSaveInFlight = true;
+      draftDirtyAgain = false;
       state.saveStatus = 'saving';
       updateWorkflowHeaderHud();
-      onSaveDraft(snap, { keepalive })
+      onSaveDraft(payload, { keepalive })
         .then((res) => {
-          state.saveStatus = 'saved';
+          draftSaveInFlight = false;
+          syncWorkflowVersionsFromResponse(res);
           state.lastSavedAt = res?.updatedAt || snap.updatedAt;
-          updateWorkflowHeaderHud();
+          const editedWhileInFlight = draftDirtyAgain || localEditSeq !== editSeqAtStart;
+          if (editedWhileInFlight && !draftConflictLocked) {
+            // More edits occurred while this save was in flight (even before debounce fired):
+            // NEVER overwrite localStorage with the older `snap`; keep latest edits marked unsynced and flush!
+            saveDraftLocal(buildDraftSnapshot(), { unsynced: true, baseVersion: knownDraftVersion });
+            draftDirtyAgain = false;
+            persistDraftNow(false);
+          } else {
+            state.saveStatus = 'saved';
+            saveDraftLocal(snap, { unsynced: false, baseVersion: knownDraftVersion });
+            updateWorkflowHeaderHud();
+          }
         })
-        .catch(() => {
+        .catch((err) => {
+          draftSaveInFlight = false;
+          if (err?.status === 409 && err?.code === 'version_conflict') {
+            draftConflictLocked = true;
+            // Preserve user's unsynced local edits in conflict backup before locking!
+            backupConflictDraftLocal(buildDraftSnapshot(), {
+              localBaseVersion: baseVerAtStart,
+              serverVersion: err.data?.currentVersion ?? null,
+            });
+            state.saveStatus = 'error';
+            updateWorkflowHeaderHud();
+            setStatus(`检测到其他窗口已更新草稿（最新 v${err.data?.currentVersion ?? '?'}），已暂停自动覆盖并备份本地未同步编辑，刷新页面可载入最新版。`);
+            if (onToast) onToast(`草稿版本冲突（磁盘已更新至 v${err.data?.currentVersion ?? '?'}），本地未同步编辑已备份`);
+            return;
+          }
+          // Network/transient failure: keep unsynced local snapshot intact
+          saveDraftLocal(buildDraftSnapshot(), { unsynced: true, baseVersion: knownDraftVersion });
           state.saveStatus = 'error';
           updateWorkflowHeaderHud();
         });
     }
 
     function scheduleAutoSave(delayMs = 450) {
-      if (suppressAutoSave) return;
+      if (suppressAutoSave || draftConflictLocked) return;
+      localEditSeq += 1;
       const snap = buildDraftSnapshot();
-      saveDraftLocal(snap);
+      saveDraftLocal(snap, { unsynced: true, baseVersion: knownDraftVersion });
       state.saveStatus = 'dirty';
       updateWorkflowHeaderHud();
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
@@ -1196,9 +1280,24 @@
     }
 
     function flushDraft(keepalive = false) {
+      const hadTimer = Boolean(autoSaveTimer);
       if (autoSaveTimer) {
         clearTimeout(autoSaveTimer);
         autoSaveTimer = null;
+      }
+      if (keepalive) {
+        if (!suppressAutoSave && !draftConflictLocked && (hadTimer || draftDirtyAgain || state.saveStatus === 'dirty' || draftSaveInFlight)) {
+          // Always persist the latest edits into localStorage with unsynced=true + baseVersion even if an older HTTP save is still in-flight!
+          saveDraftLocal(buildDraftSnapshot(), { unsynced: true, baseVersion: knownDraftVersion });
+        }
+        if (
+          draftConflictLocked ||
+          draftSaveInFlight ||
+          knownDraftVersion === null ||
+          (!hadTimer && !draftDirtyAgain && state.saveStatus !== 'dirty')
+        ) {
+          return;
+        }
       }
       persistDraftNow(keepalive);
     }
@@ -1289,28 +1388,67 @@
         const raw = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || 'null');
         if (raw && raw.graph && Array.isArray(raw.graph.nodes) && raw.graph.nodes.length > 0) {
           applyLoadedSnapshot(raw, { recordHistory: false, triggerSave: false });
-          return raw.updatedAt || '';
+          return {
+            updatedAt: raw.updatedAt || '',
+            unsynced: Boolean(raw.unsynced),
+            baseVersion: Number.isInteger(raw.baseVersion) ? raw.baseVersion : null,
+            snapshot: raw,
+          };
         }
       } catch {
         // Ignore corrupted local cache
       }
-      return '';
+      return { updatedAt: '', unsynced: false, baseVersion: null, snapshot: null };
     }
 
-    async function syncFromServerAsync(localUpdatedAt = '') {
+    async function syncFromServerAsync(localInfo = null) {
       if (!onLoadWorkflows) return;
+      const seqBeforeFetch = localEditSeq;
       try {
         const data = await onLoadWorkflows();
-        if (Array.isArray(data?.workflows)) {
-          state.savedWorkflows = data.workflows;
-        }
+        syncWorkflowVersionsFromResponse(data);
         const diskDraft = data?.draft;
-        const diskTs = diskDraft?.updatedAt ? Date.parse(diskDraft.updatedAt) : 0;
-        const localTs = localUpdatedAt ? Date.parse(localUpdatedAt) : 0;
-        if (diskDraft && diskDraft.graph && (!localTs || diskTs >= localTs)) {
+        const diskVer = diskDraft ? (Number.isInteger(diskDraft.version) ? diskDraft.version : 1) : 0;
+        const editedDuringBoot = localEditSeq !== seqBeforeFetch;
+        if (editedDuringBoot) {
+          // User edited canvas BEFORE initial GET returned: NEVER silently clobber live edits with older disk draft!
+          const liveSnap = buildDraftSnapshot();
+          if (!diskDraft || (localInfo?.baseVersion !== null && localInfo.baseVersion === diskVer)) {
+            knownDraftVersion = diskVer;
+            saveDraftLocal(liveSnap, { unsynced: true, baseVersion: diskVer });
+            persistDraftNow(false);
+          } else {
+            draftConflictLocked = true;
+            backupConflictDraftLocal(liveSnap, {
+              localBaseVersion: localInfo?.baseVersion ?? null,
+              serverVersion: diskVer,
+              reason: 'edited_before_initial_sync',
+            });
+            state.saveStatus = 'error';
+            setStatus(`你在初始同步完成前编辑了画布（磁盘已有 v${diskVer}），已保留当前画面并备份到本地缓存，暂停自动覆盖。`);
+            if (onToast) onToast(`检测到启动期间草稿版本冲突（磁盘 v${diskVer}），已保留你的编辑并备份`);
+          }
+        } else if (localInfo?.unsynced && localInfo.snapshot?.graph) {
+          if (!diskDraft || localInfo.baseVersion === diskVer) {
+            // Local unsynced edits were built on top of the current disk version (e.g. interrupted before unload finished): preserve & flush!
+            knownDraftVersion = diskVer;
+            persistDraftNow(false);
+          } else {
+            // True multi-window divergence: back up unsynced local edits before loading server authoritative draft
+            backupConflictDraftLocal(localInfo.snapshot, {
+              localBaseVersion: localInfo.baseVersion,
+              serverVersion: diskVer,
+            });
+            applyLoadedSnapshot(diskDraft, { recordHistory: false, triggerSave: false });
+            saveDraftLocal(buildDraftSnapshot(), { unsynced: false, baseVersion: diskVer });
+            setStatus(`检测到未同步本地草稿（基于 v${localInfo.baseVersion ?? '?'}）与磁盘最新版（v${diskVer}）冲突，已载入磁盘最新版并备份本地编辑。`);
+            if (onToast) onToast(`草稿冲突已载入磁盘 v${diskVer}，未同步的本地编辑已自动备份`);
+          }
+        } else if (diskDraft && diskDraft.graph) {
           applyLoadedSnapshot(diskDraft, { recordHistory: false, triggerSave: false });
-          saveDraftLocal(buildDraftSnapshot());
-        } else if (!diskDraft && localUpdatedAt) {
+          saveDraftLocal(buildDraftSnapshot(), { unsynced: false, baseVersion: diskVer });
+        } else if (!diskDraft && localInfo?.updatedAt) {
+          knownDraftVersion = 0;
           // Migrate existing local draft onto disk cleanly
           persistDraftNow(false);
         }
@@ -1565,9 +1703,28 @@
         openLibraryPopover(true);
         return;
       }
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+      if (knownDraftVersion === null && initialSyncPromise) {
+        await initialSyncPromise.catch(() => {});
+      }
+      if (draftConflictLocked) {
+        const msg = '当前画布处于草稿版本冲突保护状态（未同步编辑已备份），请先刷新页面载入磁盘最新版后再保存';
+        setStatus(msg);
+        if (onToast) onToast(msg);
+        return;
+      }
+      const existingWf = overwriteCurrent && state.activeWorkflowId
+        ? state.savedWorkflows.find((w) => w.id === state.activeWorkflowId)
+        : null;
       const snap = buildDraftSnapshot();
+      const editSeqAtSaveStart = localEditSeq;
       const payload = {
-        id: overwriteCurrent && state.activeWorkflowId ? state.activeWorkflowId : undefined,
+        id: existingWf ? existingWf.id : undefined,
+        ...(existingWf && Number.isInteger(existingWf.version) ? { expectedVersion: existingWf.version } : {}),
+        ...(knownDraftVersion !== null ? { expectedDraftVersion: knownDraftVersion } : {}),
         name: cleanName,
         graph: snap.graph,
         viewport: snap.viewport,
@@ -1577,22 +1734,36 @@
       try {
         if (onSaveNamedWorkflow) {
           const res = await onSaveNamedWorkflow(payload);
-          if (Array.isArray(res?.workflows)) state.savedWorkflows = res.workflows;
+          syncWorkflowVersionsFromResponse(res);
+          draftConflictLocked = false;
           state.activeWorkflowId = res?.workflow?.id || res?.activeWorkflowId || state.activeWorkflowId;
           state.activeWorkflowName = res?.workflow?.name || cleanName;
           state.lastSavedAt = res?.workflow?.updatedAt || new Date().toISOString();
-          state.saveStatus = 'saved';
         } else {
           state.activeWorkflowName = cleanName;
           state.lastSavedAt = new Date().toISOString();
-          state.saveStatus = 'saved';
         }
-        saveDraftLocal(buildDraftSnapshot());
+        if (localEditSeq !== editSeqAtSaveStart) {
+          // User continued editing while named-save request was in flight: keep latest edits marked unsynced and flush!
+          state.saveStatus = 'dirty';
+          saveDraftLocal(buildDraftSnapshot(), { unsynced: true, baseVersion: knownDraftVersion });
+          scheduleAutoSave(200);
+        } else {
+          state.saveStatus = 'saved';
+          saveDraftLocal(snap, { unsynced: false, baseVersion: knownDraftVersion });
+        }
         updateWorkflowHeaderHud();
         if (state.libraryOpen) renderLibraryPopover(false);
         setStatus(`已将工作流「${state.activeWorkflowName}」保存到本地磁盘。`);
         if (onToast) onToast(`已保存工作流「${state.activeWorkflowName}」`);
       } catch (err) {
+        if (err?.status === 409 && err?.code === 'version_conflict') {
+          draftConflictLocked = true;
+          backupConflictDraftLocal(snap, {
+            localBaseVersion: knownDraftVersion,
+            serverVersion: err.data?.currentVersion ?? null,
+          });
+        }
         if (onToast) onToast(`保存工作流失败：${err.message || err}`);
       }
     }
@@ -1627,12 +1798,16 @@
 
     async function renameSavedWorkflow(wfId, nextName) {
       if (!onRenameWorkflow) return;
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
       try {
         const res = await onRenameWorkflow(wfId, nextName);
-        if (Array.isArray(res?.workflows)) state.savedWorkflows = res.workflows;
+        syncWorkflowVersionsFromResponse(res);
         if (state.activeWorkflowId === wfId) {
           state.activeWorkflowName = res?.workflow?.name || nextName;
-          saveDraftLocal(buildDraftSnapshot());
+          saveDraftLocal(buildDraftSnapshot(), { unsynced: false, baseVersion: knownDraftVersion });
           updateWorkflowHeaderHud();
         }
         if (state.libraryOpen) renderLibraryPopover(false);
@@ -1644,10 +1819,14 @@
 
     async function deleteSavedWorkflow(wfId) {
       if (!onDeleteWorkflow) return;
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
       const target = state.savedWorkflows.find((w) => w.id === wfId);
       try {
         const res = await onDeleteWorkflow(wfId);
-        if (Array.isArray(res?.workflows)) state.savedWorkflows = res.workflows;
+        syncWorkflowVersionsFromResponse(res);
         if (state.activeWorkflowId === wfId) {
           state.activeWorkflowId = null;
           updateWorkflowHeaderHud();
@@ -1849,6 +2028,7 @@
       const px = Math.round(state.panX);
       const py = Math.round(state.panY);
       const z = Number(state.zoom.toFixed(4));
+      viewportEl.classList.toggle('is-overview-scale', z <= 0.6);
       worldEl.style.transform = Math.abs(z - 1) < 0.001
         ? `translate(${px}px, ${py}px)`
         : `translate(${px}px, ${py}px) scale(${z})`;
@@ -2828,9 +3008,7 @@
                         <div class="wf-toggle-label">${escapeHtml(t.label)}</div>
                         ${t.desc ? `<div class="wf-toggle-desc">${escapeHtml(t.desc)}</div>` : ''}
                       </div>
-                      <button type="button" class="wf-switch" role="switch" aria-checked="${checked}" data-ic-toggle="${escapeHtml(t.key)}" aria-label="${escapeHtml(t.label)}">
-                        <span class="wf-switch-thumb"></span>
-                      </button>
+                      <input type="checkbox" class="control-switch" role="switch" ${checked ? 'checked' : ''} data-ic-toggle="${escapeHtml(t.key)}" aria-label="${escapeHtml(t.label)}" />
                     </div>`;
                 })
                 .join('')
@@ -4771,7 +4949,58 @@
       }
     }
 
-    function collectUpstreamContext(targetNodeId) {
+    function truncateUtf8ByBytes(str, maxBytes) {
+      const s = String(str || '');
+      if (!s) return { text: '', truncated: false };
+      const enc = new TextEncoder();
+      if (enc.encode(s).length <= maxBytes) return { text: s, truncated: false };
+      const suffix = '…[已按 16KB 交接预算截断]';
+      const cap = Math.max(0, maxBytes - enc.encode(suffix).length);
+      let out = '';
+      let used = 0;
+      for (const ch of s) {
+        const len = enc.encode(ch).length;
+        if (used + len > cap) break;
+        out += ch;
+        used += len;
+      }
+      return { text: out + suffix, truncated: true };
+    }
+
+    function validateCanvasGraphPreFlight(graph) {
+      const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+      const edges = Array.isArray(graph?.edges) ? graph.edges : [];
+      const seenIds = new Set();
+      for (const n of nodes) {
+        const id = String(n?.id || '').trim();
+        if (!id) return { ok: false, error: '存在缺少唯一 ID 的无效节点' };
+        if (seenIds.has(id)) return { ok: false, error: `检测到重复节点 ID (${id})，请删除冲突节点后重试` };
+        seenIds.add(id);
+      }
+      const adj = new Map();
+      seenIds.forEach((id) => adj.set(id, new Set()));
+      const reaches = (from, goal, vis = new Set()) => {
+        if (from === goal) return true;
+        if (vis.has(from)) return false;
+        vis.add(from);
+        for (const nxt of adj.get(from) || []) {
+          if (reaches(nxt, goal, vis)) return true;
+        }
+        return false;
+      };
+      for (const e of edges) {
+        if (!seenIds.has(e.source) || !seenIds.has(e.target)) {
+          return { ok: false, error: `连线 ${e.source} -> ${e.target} 指向不存在的节点` };
+        }
+        if (e.source === e.target || reaches(e.target, e.source)) {
+          return { ok: false, error: `连线 ${e.source} -> ${e.target} 构成了循环回路，违反有向无环图约束` };
+        }
+        adj.get(e.source).add(e.target);
+      }
+      return { ok: true };
+    }
+
+    function collectUpstreamContext(targetNodeId, budgetBytes = 16000) {
       const visited = new Set();
       const ordered = [];
       const walk = (nid) => {
@@ -4789,9 +5018,9 @@
       const sections = [];
       ordered.forEach((up) => {
         if (up.outputMd && up.outputMd.trim()) {
-          sections.push(`### 上游节点：${up.title}（${formatNodeModelLabel(up)}）\n${up.outputMd.trim().slice(0, 2200)}`);
+          sections.push(`### 上游节点：${up.title}（${formatNodeModelLabel(up)} · id:${up.id}）\n${up.outputMd.trim().slice(0, 4800)}`);
         } else {
-          sections.push(`### 上游节点：${up.title}（${formatNodeModelLabel(up)}）\n任务职责：${up.prompt || up.subtitle}`);
+          sections.push(`### 上游节点：${up.title}（${formatNodeModelLabel(up)} · id:${up.id}）\n任务职责：${up.prompt || up.subtitle}`);
         }
       });
 
@@ -4800,26 +5029,23 @@
       if (run) {
         const runBits = [];
         if (run.prompt) runBits.push(`原始任务：${String(run.prompt).slice(0, 800)}`);
-        if (run.gemini?.planText) runBits.push(`规划输出：\n${String(run.gemini.planText).slice(0, 1800)}`);
-        if (run.codex?.execText) runBits.push(`代码实现回报：\n${String(run.codex.execText).slice(0, 2200)}`);
-        if (run.reviewVerdict?.summary) {
-          runBits.push(`审查结论：${run.reviewVerdict.passed ? '通过' : '拦截'} — ${run.reviewVerdict.summary}`);
+        if (run.approvedContract?.text) {
+          runBits.push(`已批准契约 (gate:${run.approvedContract.gateId || 'auto'} · sha256:${run.approvedContract.sha256 || ''})：\n${String(run.approvedContract.text).slice(0, 2400)}`);
+        } else if (run.gemini?.planText) {
+          runBits.push(`规划草案（未过人工闸门）：\n${String(run.gemini.planText).slice(0, 1600)}`);
         }
-        if (run.gemini?.summaryText) runBits.push(`已有阶段汇总：\n${String(run.gemini.summaryText).slice(0, 1500)}`);
-        if (Array.isArray(run.messages) && run.messages.length > 0) {
-          const recentMsgs = run.messages
-            .filter((m) => m.content && m.content.trim())
-            .slice(-6)
-            .map((m) => `${m.role === 'user' ? '用户' : (m.engine || '助手')}：${String(m.content).slice(0, 1200)}`)
-            .join('\n\n');
-          if (recentMsgs) runBits.push(`对话流最新记录：\n${recentMsgs}`);
+        if (run.codex?.execText) runBits.push(`代码实现回报：\n${String(run.codex.execText).slice(0, 2000)}`);
+        if (run.reviewVerdict?.summary) {
+          runBits.push(`审查结论：${run.reviewVerdict.passed ? '通过' : '拦截'}${run.delivery?.reviewedTreeOid ? ` (tree:${run.delivery.reviewedTreeOid.slice(0, 10)})` : ''} — ${run.reviewVerdict.summary}`);
         }
         if (runBits.length > 0) {
           sections.push(`### 当前工作台真实执行上下文\n${runBits.join('\n\n')}`);
         }
       }
 
-      return sections.join('\n\n---\n\n');
+      const rawCombined = sections.join('\n\n---\n\n');
+      const bounded = truncateUtf8ByBytes(rawCombined, budgetBytes);
+      return bounded.text;
     }
 
     function buildLiveNodePrompts(node, taskPrompt) {
@@ -5019,6 +5245,12 @@
     }
 
     async function runWorkflowWaves({ prompt, startWaveIndex = 0, targetNodeIds = null, preserveExistingOutputs = false } = {}) {
+      const preFlight = validateCanvasGraphPreFlight(state.graph);
+      if (!preFlight.ok) {
+        if (onToast) onToast(`工作流拓扑校验未通过：${preFlight.error}`);
+        setStatus(`拓扑校验拦截：${preFlight.error}`);
+        return;
+      }
       const allWaves = topoWaves(state.graph)
         .map((w) =>
           w.filter((id) => {
@@ -6054,11 +6286,11 @@
 
     // Hydrate saved draft synchronously (zero flash!) then sync named workflows & latest disk state
     syncCanvasModeUi();
-    const localUpdatedAt = restoreFromLocalSync();
+    const localDraftInfo = restoreFromLocalSync();
     renderAll();
     updateWorkflowHeaderHud();
     syncRunButtonUi();
-    syncFromServerAsync(localUpdatedAt);
+    initialSyncPromise = syncFromServerAsync(localDraftInfo);
 
     return {
       render: renderAll,

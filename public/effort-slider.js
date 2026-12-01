@@ -214,8 +214,8 @@
           <div class="effort-head">
             <span class="effort-kicker">${titleText}</span>
             <span class="effort-level-drum" aria-hidden="true"></span>
-            <button type="button" class="effort-help-btn" aria-label="关于推理深度" aria-expanded="false" aria-controls="${noteId}">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" width="13" height="13" aria-hidden="true">
+            <button type="button" class="effort-help-btn btn-icon control-compact" aria-label="关于推理深度" aria-expanded="false" aria-controls="${noteId}">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" width="16" height="16" aria-hidden="true">
                 <circle cx="8" cy="8" r="6.4" />
                 <path d="M6.3 6.2a1.8 1.8 0 0 1 3.5.5c0 1.2-1.8 1.5-1.8 2.6" />
                 <circle cx="8" cy="11.4" r=".5" fill="currentColor" stroke="none" />
