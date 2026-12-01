@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 使用讨论 / 想法交流
+    url: https://github.com/jiuyang5354/tenon-workbench/discussions
+    about: 功能想法、使用疑问建议先来这里讨论
+  - name: 🔒 报告安全漏洞
+    url: https://github.com/jiuyang5354/tenon-workbench/security/advisories/new
+    about: 请不要公开提交安全漏洞，使用这个私密渠道报告

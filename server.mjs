@@ -429,7 +429,7 @@ async function serveStatic(res, reqPath, { sessionToken = '', reqHost = '', remo
     res.end('Bad Request');
     return;
   }
-  const cleanPath = reqPath === '/' ? '/index.html' : reqPath;
+  const cleanPath = reqPath === '/' || reqPath.toLowerCase() === '/index.html' ? '/index.html' : reqPath;
   const resolved = path.resolve(PUBLIC_DIR, `.${cleanPath}`);
   if (!isPathWithin(PUBLIC_DIR, resolved, { allowEqual: true })) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -521,6 +521,7 @@ export async function createWorkbenchServer(options = {}) {
     runtime: options.runtime || (process.versions?.electron ? 'electron' : 'node-web'),
     repo: options.updateRepo,
     apiBase: options.updateApiBase,
+    platform: options.updatePlatform,
     downloadDir: options.updateDownloadDir || options.downloadDir,
     fetchImpl: options.updateFetchImpl,
     onRequestQuit: options.onRequestQuit,

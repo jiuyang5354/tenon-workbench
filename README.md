@@ -2,11 +2,36 @@
   <img src="public/brand/tenon-lockup-horizontal-light.svg" alt="TENON logo" height="54" />
 </p>
 
-# TENON（榫）— 本地多 Agent 与多协议 API 协同工作台
+# TENON（榫）
 
-> **Many models. One exact joint.** — 零第三方 npm 依赖的本地多模型协同与无限节点画布工坊。原生协同 **Gemini (`agy`)**、**Codex (`codex`)**、**Claude Code (`claude`)**、**Ollama / LM Studio** 及 **OpenAI / Anthropic / Gemini REST 流式 API**，通过人工拍板闸门与 Pre-CI 分级门禁让多模型如榫卯般严密咬合交付。
+**本地优先的多模型编程助手协作台 —— 让 Gemini、Codex、Claude Code 像榫卯一样严密咬合，共同完成一次代码交付。**
+
+[![CI](https://github.com/jiuyang5354/tenon-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/jiuyang5354/tenon-workbench/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Zero npm deps](https://img.shields.io/badge/npm%20deps-zero-brightgreen)
+![Node](https://img.shields.io/badge/node-%3E%3D18-green)
+
+> **Many models. One exact joint.** — 一次完整的交付：Gemini 只读规划接口契约 → 你在线拍板或打回重来 → Codex 在沙箱里动手实现 → 自动分级代码审查 → Gemini 把 diff 翻译成一句你能看懂的人话汇报。全程零第三方运行依赖、秒级冷启动，原生协同 **Gemini (`agy`)**、**Codex (`codex`)**、**Claude Code (`claude`)**、**Ollama / LM Studio** 及 **OpenAI / Anthropic / Gemini REST 流式 API**，所有凭据只留在你自己的机器上。
+
+> 为什么叫“榫”？因为多模型协作最怕的就是“各说各话、接不上口”——TENON 要做的，就是让每个模型的产出严丝合缝地咬进下一个环节，不多一分，也不少一分。
 
 ---
+
+## 这是给谁用的
+
+- 想同时驾驭 **Gemini + Codex + Claude Code**，但不想在三个终端窗口之间来回切换的人
+- 在意**本地隐私**：不想把代码或凭据交给任何第三方服务器中转的人
+- 需要一个**强审批关卡**（人工拍板 + 自动代码审查）来约束 AI 自主施工范围的团队
+
+## 界面一览
+
+**对话流与协同工作台首页** — 一键切换自由对话、全链路协同开发与只读审查门禁：
+
+![TENON 工作台主界面](docs/screenshots/workbench-home.png)
+
+**多 Agent 节点画布** — 可视化编排「需求分析与规划 → 代码实现 → 代码审查 → 总结复述」DAG 流水线，每个节点独立切换模型与规则：
+
+![TENON 多 Agent 节点画布](docs/screenshots/workflow-canvas.png)
 
 ## 核心特性
 
@@ -59,7 +84,7 @@ flowchart LR
 * Git（用于查看实时 Diff、风险路径检测与可选 Worktree 隔离）
 
 ### 启动可视化工作台
-* **Windows 安装版（推荐）**：直接运行 [Releases](https://github.com/jiuyang5354/tenon-workbench/releases) 中的 `TENON-Setup-1.0.0.exe` 安装到本机（含桌面/开始菜单图标与设置内一键检测更新）；或运行 `npm run build:win` 本地重新打包。
+* **Windows 安装版（推荐）**：直接运行 [Releases](https://github.com/jiuyang5354/tenon-workbench/releases) 中的 `TENON-Setup-1.0.14.exe` 安装到本机（含桌面/开始菜单图标、双阶段 SHA-256 校验与设置内一键检测更新）；或运行 `npm run build:win` 本地重新打包。
 * **Windows 免安装脚本**：双击 `启动工作台.bat` 或运行 `.\start.ps1`
 * **命令行启动（零依赖 Web 模式）**：
   ```bash
@@ -124,7 +149,7 @@ npm run check:release
 
 ## 安全与隐私说明
 
-完整威胁模型与外联域名白名单请参阅 [SECURITY.md](SECURITY.md)，版本演进记录请参阅 [CHANGELOG.md](CHANGELOG.md)，开源许可协议请参阅 [LICENSE](LICENSE)（MIT）。
+完整威胁模型与外联域名白名单请参阅 [SECURITY.md](SECURITY.md)，贡献规范请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)，版本演进记录请参阅 [CHANGELOG.md](CHANGELOG.md)，开源许可协议请参阅 [LICENSE](LICENSE)（MIT）。
 
 * **本地回环 + 会话令牌双重隔离**：服务仅绑定 `127.0.0.1`，全量校验 `Host` 回环白名单、`Sec-Fetch-Site`、`Origin` 以及每进程随机生成的 256-bit 会话令牌（`HttpOnly; SameSite=Strict` Cookie + `X-Tenon-Token`），阻断跨站请求与 DNS Rebinding。
 * **凭据加密落盘与环境变量引用**：外部 API Key 在桌面端通过系统级 `safeStorage`（Windows DPAPI / macOS Keychain）加密存储，Web 模式采用本机独立密钥 `AES-256-GCM` 加密，支持 `env:OPENAI_API_KEY` 动态环境变量引用与一键清空密钥；设置页可随时关闭本机 CLI 与端口（`11434` / `1234`）自动探测。

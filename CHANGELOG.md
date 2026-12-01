@@ -1,6 +1,20 @@
-# Changelog
+# 更新日志（Changelog）
 
-All notable changes to **TENON（榫）** are documented in this file.
+本项目 **TENON（榫）** 的所有重要变更都会记录在这个文件中。
+
+格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [未发布]
+
+### 新增
+- 补充开源协作与社区治理文档：[CONTRIBUTING.md](CONTRIBUTING.md)、`.github/PULL_REQUEST_TEMPLATE.md` 以及 `.github/ISSUE_TEMPLATE/`（Bug 报告、功能建议与安全私密上报引导）。
+- 新增零依赖 GitHub Actions CI 工作流（`.github/workflows/ci.yml`），在 `windows-latest` 与 `ubuntu-latest` 双平台自动运行发布自检（`scripts/verify-release-readiness.mjs`）与全量 41 项测试套件。
+- 补充工作台主界面与多 Agent 节点画布高分实机截图（`docs/screenshots/`）并嵌入 [README.md](README.md)。
+
+### 改进
+- 升级 [README.md](README.md) 顶部导语、CI 与状态徽章及适用人群说明，并同步 [SECURITY.md](SECURITY.md) 威胁模型、外联域名白名单与已知限制披露。
+
+---
 
 ## [1.0.14] - 2026-12-01
 
@@ -42,3 +56,7 @@ All notable changes to **TENON（榫）** are documented in this file.
 - Bundled offline Three.js r187 interactive mortise-and-tenon welcome assembly (`public/welcome-joint.js`).
 - ComfyUI/Blender-inspired infinite multi-agent workflow canvas (`public/node-canvas.js`) with named workflow persistence (`/api/workflows`), mid-run steer/interrupt (`/api/runs/:id/steer`), and unified Provider Hub (`lib/providers.mjs`).
 - Windows NSIS desktop packaging (`electron/main.mjs`) with in-app GitHub Releases updater (`lib/updater.mjs`).
+
+[未发布]: https://github.com/jiuyang5354/tenon-workbench/compare/v1.0.14...HEAD
+[1.0.14]: https://github.com/jiuyang5354/tenon-workbench/releases/tag/v1.0.14
+[1.0.13]: https://github.com/jiuyang5354/tenon-workbench/releases/tag/v1.0.13
