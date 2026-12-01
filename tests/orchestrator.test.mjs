@@ -446,6 +446,7 @@ test('Updater compares SemVer, enforces GitHub SSRF allowlist, and checks mock G
     dataDir: tmpData,
     appVersion: '1.0.0',
     updateApiBase: `http://127.0.0.1:${ghPort}`,
+    updatePlatform: 'win32',
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -2190,6 +2191,7 @@ test('UpdateManager verifies SHA-256 on download and blocks tampered binaries be
     // 1. Mismatched SHA-256 must fail closed and unlink the partial file
     const badUpdater = new UpdateManager({
       currentVersion: '1.0.14',
+      platform: 'win32',
       downloadDir: dlDir,
       fetchImpl: makeMockFetch(wrongSha256),
     });
@@ -2209,6 +2211,7 @@ test('UpdateManager verifies SHA-256 on download and blocks tampered binaries be
     // 2. Matching SHA-256 succeeds, and post-download tampering on disk is blocked before spawn
     const goodUpdater = new UpdateManager({
       currentVersion: '1.0.14',
+      platform: 'win32',
       downloadDir: dlDir,
       fetchImpl: makeMockFetch(realSha256),
     });
@@ -2228,6 +2231,7 @@ test('UpdateManager verifies SHA-256 on download and blocks tampered binaries be
     // 3. Reject malformed explicit expectedSha256 synchronously instead of disabling digest check
     const checkArgUpdater = new UpdateManager({
       currentVersion: '1.0.14',
+      platform: 'win32',
       downloadDir: dlDir,
       fetchImpl: makeMockFetch(realSha256),
     });
@@ -3488,6 +3492,7 @@ test('Codex P1 UpdateManager fail-closed missing Release digest, caller digest c
     // 1. Release omitting BOTH asset.digest and SHA256SUMS -> startDownload MUST fail closed (even with caller expectedSha256)
     const noDigestUpdater = new UpdateManager({
       currentVersion: '1.0.14',
+      platform: 'win32',
       downloadDir: tmpDir,
       fetchImpl: async () => ({
         ok: true,
@@ -3529,6 +3534,7 @@ test('Codex P1 UpdateManager fail-closed missing Release digest, caller digest c
     let downloadFetchCount = 0;
     const concUpdater = new UpdateManager({
       currentVersion: '1.0.14',
+      platform: 'win32',
       downloadDir: tmpDir,
       fetchImpl: async (url) => {
         if (String(url).includes('/releases/latest')) {
